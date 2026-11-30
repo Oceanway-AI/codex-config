@@ -103,27 +103,30 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib tool_install_runtime -- --test-threads=1
       - name: Build desktop installer
+        if: github.event_name == 'workflow_dispatch'
         env:
           TAURI_ENV_PLATFORM: ${{ matrix.download_platform }}
           TAURI_ENV_ARCH: ${{ matrix.download_arch }}
         run: pnpm tauri build ${{ matrix.bundle_args }}
       - name: Verify packaged MCP in an isolated home
+        if: github.event_name == 'workflow_dispatch'
         run: python src-tauri/src/oceanway_images/scripts/mcp_bundle_smoke.py --executable "${{ matrix.smoke_exe }}"
       - name: Package macOS app
-        if: startsWith(matrix.platform, 'macos-')
+        if: github.event_name == 'workflow_dispatch' && startsWith(matrix.platform, 'macos-')
         env:
           RUST_TARGET: ${{ matrix.rust_target }}
           PLATFORM: ${{ matrix.platform }}
         run: |
           ditto -c -k --keepParent "src-tauri/target/$RUST_TARGET/release/bundle/macos/Oceanway Config.app" "dist/Oceanway-Config-$PLATFORM.zip"
       - uses: actions/upload-artifact@v6
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: Oceanway-Config-${{ matrix.platform }}-${{ github.sha }}
           path: ${{ matrix.artifact_path }}
           if-no-files-found: error
           retention-days: 14
       - name: Upload Windows executable for isolated integration tests
-        if: matrix.platform == 'windows-x64'
+        if: github.event_name == 'workflow_dispatch' && matrix.platform == 'windows-x64'
         uses: actions/upload-artifact@v6
         with:
           name: Oceanway-Config-windows-native-${{ github.sha }}
@@ -134,7 +137,7 @@ jobs:
   publish-preview:
     name: Publish branch installers
     needs: build
-    if: github.ref == 'refs/heads/codex/oceanway-config-rebuild' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/oceanway-config-rebuild'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -156,7 +159,7 @@ jobs:
           set -euo pipefail
           current=$(gh api "repos/$GH_REPO/git/ref/heads/codex/oceanway-config-rebuild" --jq .object.sha)
           if [[ "$current" != "$BUILD_SHA" ]]; then
-            echo 'A newer branch revision exists; its build will publish the preview.'
+            echo 'The branch has advanced. Run packaging manually on the new revision to publish a preview.'
             exit 0
           fi
           mkdir -p release

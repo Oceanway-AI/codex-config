@@ -22,9 +22,7 @@ cargo test --manifest-path apps/desktop/src-tauri/src/oceanway_images/test-harne
 
 ## 构建与交付
 
-[build.yml](../.github/workflows/build.yml) 构建 Windows x64、macOS Apple Silicon 和 macOS Intel，并执行包内 MCP 检查。三个目标完成后更新 [oceanway-preview](https://github.com/Oceanway-AI/codex-config/releases/tag/oceanway-preview)，记录源码提交、构建链接和 SHA256。
-
-功能联调和本地验证完成后，再推送需要构建的代码或手动触发工作流。仅整理文档的提交使用 `[skip ci]`。
+[build.yml](../.github/workflows/build.yml) 在日常推送和 PR 上运行三平台检查。手动运行时才生成安装包、检查包内 MCP 并上传制品。选择 `main` 仅生成 Actions 制品；以下命令选择重建分支，三个目标通过且仍为分支最新提交时会更新 [oceanway-preview](https://github.com/Oceanway-AI/codex-config/releases/tag/oceanway-preview)，请确认预览发布已获授权。
 
 ```shell
 gh workflow run build.yml --repo Oceanway-AI/codex-config --ref codex/oceanway-config-rebuild

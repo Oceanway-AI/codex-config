@@ -4,7 +4,7 @@
 
 **[下载最新 Windows 安装包](https://github.com/Oceanway-AI/codex-config/releases/download/oceanway-preview/Oceanway-Config-Windows-x64-setup.exe)** · **[macOS Apple Silicon](https://github.com/Oceanway-AI/codex-config/releases/download/oceanway-preview/Oceanway-Config-macos-arm64.zip)** · **[macOS Intel](https://github.com/Oceanway-AI/codex-config/releases/download/oceanway-preview/Oceanway-Config-macos-intel.zip)**
 
-以上是本开发分支最近一次完整构建成功的测试版，构建成功后自动更新。[查看版本、提交与安装说明](https://github.com/Oceanway-AI/codex-config/releases/tag/oceanway-preview) · [查看最新构建状态](https://github.com/Oceanway-AI/codex-config/actions/workflows/build.yml?query=branch%3Acodex%2Foceanway-config-rebuild)。Windows 下载后双击安装；macOS 解压后将应用放入“应用程序”。
+以上链接指向最近发布的测试版。[查看版本、提交与安装说明](https://github.com/Oceanway-AI/codex-config/releases/tag/oceanway-preview)。Windows 下载后双击安装；macOS 解压后将应用放入“应用程序”。
 
 新版本源码位于 `apps/desktop/`。沿用 CC Switch 的应用框架、组件和会话管理，提供 Oceanway Key 接入、模型选择与配置流程。
 
@@ -19,7 +19,7 @@ pnpm --dir apps/desktop install --frozen-lockfile
 pnpm dev
 ```
 
-本地原生开发需要 Rust 与对应平台的 Tauri 编译环境。GitHub Actions 的 **Build Oceanway Config** 在开发分支推送后运行 Windows / macOS 构建，测试安装包在该次运行的 Artifacts 下载。
+本地原生开发需要 Rust 与对应平台的 Tauri 编译环境。推送和 PR 只运行三平台检查。需要桌面安装包时，手动运行 [Build Oceanway Config](https://github.com/Oceanway-AI/codex-config/actions/workflows/build.yml)，在该次运行的 Artifacts 下载安装包。
 
 ```powershell
 pnpm typecheck
