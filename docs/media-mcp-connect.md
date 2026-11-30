@@ -37,8 +37,13 @@ Reconnecting an existing, matching entry atomically replaces its private grant,
 leaving other hosts unchanged. The desktop uses a random 32-byte PKCE
 verifier; only the S256 challenge goes to the browser. The one-time exchange
 matches the original key ID, challenge and host. The client advertises
-`mcp_capability=generate-v2` on the browser URL and `capability:"generate-v2"` in the
-exchange POST; these are version signals, not consent. Missing scope is treated as
+`mcp_capability=generate-v3` on the browser URL and `capability:"generate-v3"` in the
+exchange POST; these are version signals, not consent. Fresh read and generation
+grants must explicitly say `lifetime:"until_revoked"` and omit `expires_in`
+entirely; even zero or null is not persistent consent. The five-minute device
+pairing window remains unchanged. Previously installed credentials keep their
+original server-side expiry, with no local migration or silent extension. Revoke
+new grants in the platform account to stop future calls. Missing scope is treated as
 read-only for a read credential. Only explicit `media.read media.generate`
 with a matching `ow_mcp_gen_` credential installs the host's managed generation
 guidance. Responses carrying the previous protocol's `max_points` field are
@@ -135,7 +140,7 @@ real isolated PostgreSQL, the Platform worker and original file verification.
 It exercised Claude Code image and Codex video using the *previous* pairing
 contract; it is not proof of the `generate-v2` provider rollout.
 The `20261130T101715Z-media-mcp-hosts-no-limit-02-kuxblc74` Platform batch
-verified the new contract using Claude Code for an image and Codex for a video:
+verified the previous `generate-v2` contract using Claude Code for an image and Codex for a video:
 real host and Platform routes, isolated PG/Redis, original worker, and signed
 file bytes; model/provider responses were free fixtures. The batch recorded
 three passing checks, zero failures/skips and cleanup of both stores. Neither

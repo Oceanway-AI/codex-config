@@ -142,7 +142,7 @@ export function MediaConnectDialog() {
           <DialogTitle>连接 Oceanway 媒体 MCP</DialogTitle>
           <DialogDescription>
             {request.client
-              ? `${hostName(request.client)} · 请核对校验码，并确认授权范围。`
+              ? `${hostName(request.client)} · 请核对校验码。授权无固定到期日，可随时在官网 API 密钥页撤销。账号和密钥须保持有效。`
               : `API 密钥 #${request.keyId} · 选择要连接的应用。在官网选择只读访问或允许付费生成，图片和视频按实际用量计费。`}
           </DialogDescription>
         </DialogHeader>

@@ -25,7 +25,7 @@ pub(super) struct Proof {
     pub challenge: String,
 }
 
-const GENERATION_PAIRING_VERSION: &str = "generate-v2";
+const GENERATION_PAIRING_VERSION: &str = "generate-v3";
 
 pub(super) struct Grant {
     pub token: String,
@@ -96,7 +96,7 @@ fn parse_grant(body: &[u8]) -> Result<Grant, String> {
     struct Token {
         access_token: String,
         token_type: String,
-        expires_in: i64,
+        lifetime: String,
         scope: Option<String>,
         #[serde(flatten)]
         extra: serde_json::Map<String, Value>,
@@ -108,13 +108,13 @@ fn parse_grant(body: &[u8]) -> Result<Grant, String> {
     }
     let r: Reply =
         serde_json::from_slice(body).map_err(|_| "Invalid Oceanway authorization response.")?;
+    // Old expiry/cap fields, including null or zero, never imply new consent.
     if !r.success
-            || r.data.token_type != "Bearer"
-            || !(1..=30 * 86400).contains(&r.data.expires_in)
-            || !valid_token(&r.data.access_token)
-            // A capped v1 grant is a different authorization. Even an empty or
-            // null legacy field must not be interpreted as uncapped consent.
-            || r.data.extra.contains_key("max_points")
+        || r.data.token_type != "Bearer"
+        || r.data.lifetime != "until_revoked"
+        || r.data.extra.contains_key("expires_in")
+        || r.data.extra.contains_key("max_points")
+        || !valid_token(&r.data.access_token)
     {
         return Err("Invalid Oceanway media authorization.".into());
     }
@@ -228,7 +228,7 @@ mod tests {
         let paid = "ow_mcp_gen_fixture";
         assert!(!generation_scope(None, read).unwrap());
         assert!(!generation_scope(Some("media.read"), read).unwrap());
-        let response = json!({"success":true,"data":{"access_token":paid,"token_type":"Bearer","expires_in":100,"scope":"media.read media.generate"}});
+        let response = json!({"success":true,"data":{"access_token":paid,"token_type":"Bearer","lifetime":"until_revoked","scope":"media.read media.generate"}});
         assert!(
             parse_grant(&serde_json::to_vec(&response).unwrap())
                 .unwrap()
@@ -249,6 +249,42 @@ mod tests {
             (Some("media.read unknown"), read),
         ] {
             assert!(generation_scope(s, t).is_err());
+        }
+    }
+    #[test]
+    fn oceanway_media_v3_requires_explicit_persistent_consent_for_each_scope() {
+        for (scope, token, generate) in [
+            ("media.read", "ow_mcp_read_fixture", false),
+            ("media.read media.generate", "ow_mcp_gen_fixture", true),
+        ] {
+            let valid = json!({"success":true,"data":{"token_type":"Bearer","scope":scope,"access_token":token,"lifetime":"until_revoked"}});
+            let parse = |body: &Value| parse_grant(&serde_json::to_vec(body).unwrap());
+            assert_eq!(parse(&valid).unwrap().generation, generate);
+            let mut missing = valid.clone();
+            missing["data"].as_object_mut().unwrap().remove("lifetime");
+            assert!(parse(&missing).is_err());
+            for value in [
+                Value::Null,
+                json!(0),
+                json!(""),
+                json!("30d"),
+                json!("UNTIL_REVOKED"),
+            ] {
+                let mut wrong = valid.clone();
+                wrong["data"]["lifetime"] = value;
+                assert!(parse(&wrong).is_err());
+            }
+            for expiry in [
+                Value::Null,
+                json!(0),
+                json!(-1),
+                json!(""),
+                json!(30 * 86400),
+            ] {
+                let mut mixed = valid.clone();
+                mixed["data"]["expires_in"] = expiry;
+                assert!(parse(&mixed).is_err());
+            }
         }
     }
     #[test]

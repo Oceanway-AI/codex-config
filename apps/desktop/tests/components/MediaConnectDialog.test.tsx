@@ -85,6 +85,9 @@ describe("media connection approval", () => {
     render(<MediaConnectDialog />);
     fireEvent.click(await screen.findByRole("button", { name: "Claude Code" }));
     expect(await screen.findByText("AbC_d-23")).toBeVisible();
+    expect(
+      screen.getByText(/授权无固定到期日，可随时在官网 API 密钥页撤销/),
+    ).toBeVisible();
     expect(invoke).toHaveBeenCalledWith("oceanway_media_begin", {
       id: "request",
       client: "claude-code",

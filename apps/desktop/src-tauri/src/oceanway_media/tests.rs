@@ -202,7 +202,7 @@ fn oceanway_media_device_proof_and_real_stdio_catalog_call_use_disjoint_credenti
         .query_pairs()
         .collect::<std::collections::HashMap<_, _>>();
     assert_eq!(params.len(), 4);
-    assert_eq!(params["mcp_capability"], "generate-v2");
+    assert_eq!(params["mcp_capability"], "generate-v3");
     assert_eq!(params["mcp_key"], "74");
     let challenge = proof.challenge.clone();
     assert_eq!(params["mcp_challenge"], challenge);
@@ -222,7 +222,7 @@ fn oceanway_media_device_proof_and_real_stdio_catalog_call_use_disjoint_credenti
                     );
                     assert_eq!(body["client"], "codex");
                     assert_eq!(body["key_id"], 74);
-                    assert_eq!(body["capability"], "generate-v2");
+                    assert_eq!(body["capability"], "generate-v3");
                     assert_eq!(body.as_object().unwrap().len(), 4);
                     if step == 0 {
                         respond(stream, "404 Not Found", "");
@@ -230,7 +230,7 @@ fn oceanway_media_device_proof_and_real_stdio_catalog_call_use_disjoint_credenti
                         respond(
                             stream,
                             "200 OK",
-                            r#"{"success":true,"data":{"token_type":"Bearer","access_token":"ow_mcp_read_fixture","expires_in":600}}"#,
+                            r#"{"success":true,"data":{"token_type":"Bearer","access_token":"ow_mcp_read_fixture","lifetime":"until_revoked"}}"#,
                         );
                     }
                 }
