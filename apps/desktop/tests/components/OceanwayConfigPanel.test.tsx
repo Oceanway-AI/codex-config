@@ -1,9 +1,14 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { vi, beforeEach, describe, it, expect } from "vitest";
 import { OceanwayConfigPanel } from "@/components/oceanway/OceanwayConfigPanel";
 import { oceanwayApi, type DetectedApp } from "@/lib/api/oceanway";
+import {
+  mediaConnections,
+  openMediaKeys,
+  type MediaConnectionsState,
+} from "@/lib/api/media-connections";
 import { settingsApi } from "@/lib/api/settings";
 import type { AppId } from "@/lib/api";
 const installAction = vi.hoisted(() => vi.fn());
@@ -37,6 +42,11 @@ vi.mock("@/lib/api/oceanway", () => ({
 }));
 vi.mock("@/lib/api/settings", () => ({
   settingsApi: { openExternal: vi.fn() },
+}));
+vi.mock("@/lib/api/media-connections", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/media-connections")>()),
+  mediaConnections: vi.fn(),
+  openMediaKeys: vi.fn(),
 }));
 vi.mock("@/components/shell/AppGlyph", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/shell/AppGlyph")>()),
@@ -94,6 +104,11 @@ async function expandModel(
 beforeEach(() => {
   vi.clearAllMocks();
   installAction.mockResolvedValue(undefined);
+  vi.mocked(mediaConnections).mockResolvedValue({
+    codex: { status: "notConfigured", grantStored: false },
+    claudeCode: { status: "notConfigured", grantStored: false },
+  });
+  vi.mocked(openMediaKeys).mockResolvedValue(undefined);
   vi.mocked(oceanwayApi.connection).mockResolvedValue({
     configured: false,
     keyPreview: null,
@@ -130,6 +145,124 @@ beforeEach(() => {
 });
 
 describe("Oceanway guided configuration", () => {
+  it("shows local media connections without a text key and opens only the official key page on click", async () => {
+    const user = userEvent.setup();
+    vi.mocked(mediaConnections).mockResolvedValue({
+      codex: { status: "managedReadOnly", grantStored: true },
+      claudeCode: { status: "conflict", grantStored: false },
+    });
+    mount();
+    const section = within(screen.getByRole("region", { name: "媒体 MCP" }));
+    expect(section.getByRole("heading", { name: "图片与视频" })).toBeVisible();
+    expect(await section.findByText("已配置只读模式")).toBeVisible();
+    expect(section.getByText("同名配置冲突，不会覆盖")).toBeVisible();
+    expect(section.getByText("Codex")).toBeVisible();
+    expect(section.getByText("Claude Code")).toBeVisible();
+    expect(section.getByText(/仅显示本机配置/)).toBeVisible();
+    expect(openMediaKeys).not.toHaveBeenCalled();
+
+    const address = screen.getByLabelText("服务地址（Base URL）");
+    await waitFor(() => expect(address).toBeEnabled());
+    await user.clear(address);
+    await user.type(address, "https://different.example/v1");
+    await user.click(section.getByRole("button", { name: "打开 API 密钥页" }));
+    expect(openMediaKeys).toHaveBeenCalledTimes(1);
+    expect(openMediaKeys).toHaveBeenCalledWith();
+    expect(settingsApi.openExternal).not.toHaveBeenCalled();
+    expect(oceanwayApi.checkKey).not.toHaveBeenCalled();
+    expect(oceanwayApi.apply).not.toHaveBeenCalled();
+    expect(mediaConnections).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes local states manually and after pairing without treating a local rule as a remote authorization", async () => {
+    const user = userEvent.setup();
+    const page = mount();
+    const section = within(screen.getByRole("region", { name: "媒体 MCP" }));
+    expect(await section.findAllByText("未配置")).toHaveLength(2);
+    vi.mocked(mediaConnections).mockResolvedValueOnce({
+      codex: { status: "managedMissingCredential", grantStored: false },
+      claudeCode: { status: "unavailable", grantStored: false },
+    });
+    await user.click(section.getByRole("button", { name: "刷新媒体连接状态" }));
+    expect(await section.findByText("缺少本机授权凭据")).toBeVisible();
+    expect(section.getByText("无法读取本机配置")).toBeVisible();
+    vi.mocked(mediaConnections).mockResolvedValueOnce({
+      codex: { status: "managedGeneration", grantStored: true },
+      claudeCode: { status: "notConfigured", grantStored: false },
+    });
+    act(() => {
+      window.dispatchEvent(new Event("oceanway-media-installed"));
+    });
+    expect(await section.findByText("已配置生成模式")).toBeVisible();
+    expect(section.getByText(/实际权限以官网授权为准/)).toBeVisible();
+    expect(openMediaKeys).not.toHaveBeenCalled();
+    page.unmount();
+    act(() => {
+      window.dispatchEvent(new Event("oceanway-media-installed"));
+    });
+    expect(mediaConnections).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not replace a newly installed local state with a late pre-pairing read", async () => {
+    let finish!: (state: MediaConnectionsState) => void;
+    const oldRead = new Promise<MediaConnectionsState>((resolve) => {
+      finish = resolve;
+    });
+    vi.mocked(mediaConnections)
+      .mockReturnValueOnce(oldRead)
+      .mockResolvedValueOnce({
+        codex: { status: "managedGeneration", grantStored: true },
+        claudeCode: { status: "notConfigured", grantStored: false },
+      });
+    mount();
+    const section = within(screen.getByRole("region", { name: "媒体 MCP" }));
+    expect(section.getAllByText("正在读取…")).toHaveLength(2);
+    act(() => {
+      window.dispatchEvent(new Event("oceanway-media-installed"));
+    });
+    expect(await section.findByText("已配置生成模式")).toBeVisible();
+    await act(async () => {
+      finish({
+        codex: { status: "notConfigured", grantStored: false },
+        claudeCode: { status: "notConfigured", grantStored: false },
+      });
+      await oldRead;
+    });
+    expect(section.getByText("已配置生成模式")).toBeVisible();
+    expect(mediaConnections).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports read and browser errors without reflecting private details; opening can be retried", async () => {
+    const user = userEvent.setup();
+    vi.mocked(mediaConnections).mockRejectedValueOnce(
+      new Error("private-read-detail"),
+    );
+    vi.mocked(openMediaKeys).mockRejectedValueOnce(
+      new Error("private-browser-detail"),
+    );
+    mount();
+    const section = within(screen.getByRole("region", { name: "媒体 MCP" }));
+    expect(await section.findAllByText("无法读取本机配置")).toHaveLength(2);
+    const open = section.getByRole("button", { name: "打开 API 密钥页" });
+    await user.click(open);
+    expect(await section.findByRole("alert")).toHaveTextContent(
+      "未能打开官网 API 密钥页",
+    );
+    expect(screen.queryByText(/private-/)).not.toBeInTheDocument();
+    await user.click(open);
+    await waitFor(() => expect(section.queryByRole("alert")).toBeNull());
+    expect(openMediaKeys).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not load or duplicate global media controls on an individual app page", async () => {
+    mount("codex");
+    expect(
+      await screen.findByRole("checkbox", { name: "配置 Codex" }),
+    ).toBeEnabled();
+    expect(screen.queryByRole("region", { name: "媒体 MCP" })).toBeNull();
+    expect(mediaConnections).not.toHaveBeenCalled();
+  });
+
   it("defaults to Console and uses the edited service address for checking and saving", async () => {
     const user = userEvent.setup();
     const page = mount("codex");

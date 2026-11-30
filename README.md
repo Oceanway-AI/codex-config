@@ -10,7 +10,7 @@
 
 [Oceanway Config 项目文档](https://docs.oceanway.site/docs/03_项目/codex-config) 维护现行需求 DEV-X-07-001 与功能规格 DEV-X-07-002。追溯本重建分支的原始功能、[图片 MCP 设计](docs/PROJECT_REQUIREMENTS.md#image-mcp)及验收材料，见[重建需求基线](docs/PROJECT_REQUIREMENTS.md)。
 
-当前版本提供文本模型接入和图片 MCP，支持多模型选择、批量生图及历史保留。构建流程、验证结果与后续维护见 [开发交接](docs/DEVELOPMENT_HANDOFF.md)。
+完整桌面版保留文本模型接入、本地图片 MCP 和会话历史。「连接 → 图片与视频」可查看本机 Codex、Claude Code 的媒体 MCP 配置，也可打开官方 API 密钥页配对。用户在网页明确同意后，Agent 才能按实际用量付费生图或生成视频；不需要填写单次积分上限。见[媒体连接手册](docs/media-mcp-connect.md)。程序开发与正式服务部署是两个步骤。
 
 ## 开发
 
@@ -27,7 +27,7 @@ pnpm test:desktop
 pnpm build
 ```
 
-仅检查界面可运行 `pnpm preview:desktop` 并打开 `http://127.0.0.1:3012/fixture.html`。测试页面使用 `fixture-key`；模型目录来自 2026-11-03 同一个 Console 测试 Key 返回的脱敏快照：界面显示其中 36 个文本模型和 8 个图片模型。正式应用从当前 Key 实时获取模型。预览页面的保存和重启动作使用模拟结果。
+实时预览：运行 `pnpm preview:desktop`，打开 [完整桌面](http://127.0.0.1:3012/fixture.html) 或 [媒体配对](http://127.0.0.1:3012/fixture.html?media=1)。也可在 `apps/desktop` 直接运行 `corepack pnpm preview:desktop`。修改 React 页面后会热更新。演示配对不需要 Key：选择宿主、对照校验码，再模拟只读或付费授权即可看到状态变化，刷新页面重置。对话配置演示才用 `fixture-key`。网页不访问真实授权或生成接口，不安装宿主，不写本机配置。验证 Rust 深链、授权交换和实际的宿主注册需使用桌面程序。
 
 ## 来源
 

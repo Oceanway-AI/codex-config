@@ -1,4 +1,5 @@
 import { http, HttpResponse } from "msw";
+import type { MediaConnectionsState } from "@/lib/api/media-connections";
 import type { AppId } from "@/lib/api/types";
 import { MODELS_DEV_API_URL } from "@/lib/modelsDev";
 import type { McpServer, Provider, Settings } from "@/types";
@@ -47,6 +48,14 @@ const withJson = async <T>(request: Request): Promise<T> => {
 const success = <T>(payload: T) => HttpResponse.json(payload as any);
 
 export const handlers = [
+  http.post(`${TAURI_ENDPOINT}/oceanway_media_pending`, () => success(null)),
+  http.post(`${TAURI_ENDPOINT}/oceanway_media_connections`, () =>
+    success<MediaConnectionsState>({
+      codex: { status: "notConfigured", grantStored: false },
+      claudeCode: { status: "notConfigured", grantStored: false },
+    }),
+  ),
+  http.post(`${TAURI_ENDPOINT}/oceanway_media_open_keys`, () => success(null)),
   http.get(MODELS_DEV_API_URL, () => success({})),
   http.post(`${TAURI_ENDPOINT}/get_migration_result`, () => success(false)),
   http.post(`${TAURI_ENDPOINT}/get_skills_migration_result`, () =>

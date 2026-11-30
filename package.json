@@ -12,7 +12,7 @@
     "build:legacy": "tauri build",
     "typecheck": "pnpm --dir apps/desktop typecheck",
     "test:desktop": "pnpm --dir apps/desktop exec vitest run tests/components/OceanwayConfigPanel.test.tsx tests/types/sessionFixtures.test.ts",
-    "preview:desktop": "pnpm --dir apps/desktop exec vite --port 3012 --host 127.0.0.1"
+    "preview:desktop": "pnpm --dir apps/desktop preview:desktop"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"

@@ -39,6 +39,7 @@ mod oceanway_desktop;
 mod agent_desktops;
 mod oceanway_install;
 pub mod oceanway_images;
+pub mod oceanway_media;
 mod omp_config;
 mod openclaw_config;
 mod opencode_config;
@@ -278,13 +279,13 @@ fn runtime_log_level_allows(level: log::Level, max_level: log::LevelFilter) -> b
 ///   （前端可能还没挂载，见 `deeplink::PendingDeepLink`）
 /// - 可选：聚焦主窗口
 fn handle_deeplink_url(
-    _app: &tauri::AppHandle,
-    _url_str: &str,
+    app: &tauri::AppHandle,
+    url_str: &str,
     _focus_main_window: bool,
     _source: &str,
 ) -> bool {
-    // Connection settings are entered in the setup form. Provider URL imports are disabled.
-    false
+    // Only our fixed, credential-free media connection link is recognized.
+    oceanway_media::open_link(app, url_str)
 }
 
 /// 更新托盘菜单的Tauri命令
@@ -1593,6 +1594,12 @@ pub fn run() {
             commands::delete_db_backup,
             // Deep link import
             commands::peek_pending_deeplink,
+            oceanway_media::oceanway_media_pending,
+            oceanway_media::connections::oceanway_media_connections,
+            oceanway_media::connections::oceanway_media_open_keys,
+            oceanway_media::oceanway_media_begin,
+            oceanway_media::oceanway_media_cancel,
+            oceanway_media::oceanway_media_poll,
             commands::ack_pending_deeplink,
             update_tray_menu,
             // Environment variable management

@@ -107,6 +107,7 @@ import PromptPanel from "@/components/prompts/PromptPanel";
 import { PROMPT_APP_IDS } from "@/lib/query/prompts";
 import UnifiedSkillsPanel from "@/components/skills/UnifiedSkillsPanel";
 import { DeepLinkImportDialog } from "@/components/DeepLinkImportDialog";
+import { MediaConnectDialog } from "@/components/oceanway/MediaConnectDialog";
 import { FirstRunNoticeDialog } from "@/components/FirstRunNoticeDialog";
 import { WhatsNewNotice } from "@/components/WhatsNewDialog";
 import { Badge } from "@/components/ui/badge";
@@ -1956,6 +1957,7 @@ function App() {
           <WhatsNewNotice />
         </>
       )}
+      {OCEANWAY_EDITION && <MediaConnectDialog />}
     </WindowControlsContext.Provider>
   );
 }

@@ -59,6 +59,12 @@ fn row_to_mcp_server(row: &Row<'_>) -> rusqlite::Result<(String, McpServer)> {
 }
 
 impl Database {
+    pub(crate) fn has_mcp_server(&self, id: &str) -> Result<bool, AppError> {
+        let conn = lock_conn!(self.conn);
+        conn.query_row("SELECT EXISTS(SELECT 1 FROM mcp_servers WHERE id = ?1)", [id], |row| row.get(0))
+            .map_err(|e| AppError::Database(e.to_string()))
+    }
+
     /// 获取所有 MCP 服务器
     pub fn get_all_mcp_servers(&self) -> Result<IndexMap<String, McpServer>, AppError> {
         let conn = lock_conn!(self.conn);

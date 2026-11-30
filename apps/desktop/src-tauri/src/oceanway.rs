@@ -239,7 +239,9 @@ async fn fetch_models(key: &str, base: &str) -> Result<Vec<Model>, String> {
         .await
         .map_err(|_| "Oceanway 返回的模型列表无效")?;
     let mut models = parse_models(&payload)?;
-    if base != API_BASE { return Ok(models); }
+    if !reqwest::Url::parse(base).ok().is_some_and(|url| crate::oceanway_images::is_oceanway_endpoint(&url)) {
+        return Ok(models);
+    }
     let offering: Value = client
         .get(format!("{ORIGIN}/api/platform/v1/public/offering"))
         .send().await
@@ -494,10 +496,18 @@ fn config_paths(id: &str) -> Result<Vec<PathBuf>, String> {
     Ok(paths)
 }
 
-const IMAGE_RULE_START: &str = "<!-- OCEANWAY:IMAGES:BEGIN -->";
-const IMAGE_RULE_END: &str = "<!-- OCEANWAY:IMAGES:END -->";
+pub(crate) const IMAGE_RULE_START: &str = "<!-- OCEANWAY:IMAGES:BEGIN -->";
+pub(crate) const IMAGE_RULE_END: &str = "<!-- OCEANWAY:IMAGES:END -->";
 pub(crate) fn merge_image_rule(original: &str) -> Result<String, String> {
-    let rule = format!("{IMAGE_RULE_START}\nWhen the user requests image generation or image editing, use the oceanway_images MCP tools: generate_images, then get_image_job until completion. Omit the model to use the configured Oceanway image model. When the user wants to choose an image model, call get_image_models and pass any returned model ID. For multiple images, submit one generate_images call with count equal to the total requested and prompts for distinct images; the service handles concurrency. Return completed image files as they become available while polling the same job until completion. For image edits, pass uploaded local attachments in ordered reference_paths and real HTTPS image links in reference_urls. The MCP reads the original files and sends their bytes using the selected model's protocol. Never replace references with descriptions or invented URLs. If the endpoint rejects local files, report the error without silently changing models or generating without the reference. Do not use built-in imagegen or an image CLI as a fallback. Do not automatically retry failed paid requests.\n{IMAGE_RULE_END}");
+    let routing = if crate::oceanway_media::guidance::installed(original) {
+        "For a new text-to-image request, prefer the connected oceanway_media generate_image tool when advertised, unless the user specifically chose the local image service. Do not submit the same request to both services. For local image editing and other supported local image requests use"
+    } else {
+        "When the user requests image generation or image editing, use"
+    };
+    let rule = format!("{IMAGE_RULE_START}\n{routing} the oceanway_images MCP tools: generate_images, then get_image_job until completion. Omit the model to use the configured Oceanway image model. When the user wants to choose an image model, call get_image_models and pass any returned model ID. For multiple images, submit one generate_images call with count equal to the total requested and prompts for distinct images; the service handles concurrency. Return completed image files as they become available while polling the same job until completion. For image edits, pass uploaded local attachments in ordered reference_paths and real HTTPS image links in reference_urls. The MCP reads the original files and sends their bytes using the selected model's protocol. Never replace references with descriptions or invented URLs. If the endpoint rejects local files, report the error without silently changing models or generating without the reference. Do not use built-in imagegen or an image CLI as a fallback. Do not automatically retry failed paid requests.\n{IMAGE_RULE_END}");
+    if original.matches(IMAGE_RULE_START).count()>1 || original.matches(IMAGE_RULE_END).count()>1 {
+        return Err("现有图片规则标记重复；保留原提示词，请检查后重试".into());
+    }
     match (
         original.find(IMAGE_RULE_START),
         original.find(IMAGE_RULE_END),
@@ -555,10 +565,11 @@ pub(crate) fn prompt_with_image_rule(
             && server.tags.iter().any(|tag| tag == "oceanway-managed")
             && server.server["args"] == json!(["--image-mcp-stdio"])
     });
+    let content=crate::oceanway_media::guidance::preserve_managed(app,content)?;
     if managed {
-        merge_image_rule(content).map_err(crate::error::AppError::Message)
+        merge_image_rule(&content).map_err(crate::error::AppError::Message)
     } else {
-        Ok(content.into())
+        Ok(content)
     }
 }
 

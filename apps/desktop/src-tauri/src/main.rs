@@ -2,7 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    if let Some(result) = cc_switch_lib::oceanway_images::run_stdio_if_requested() {
+    if let Some(result) = cc_switch_lib::oceanway_media::run_stdio_if_requested()
+        .or_else(cc_switch_lib::oceanway_images::run_stdio_if_requested) {
         if let Err(error) = result {
             eprintln!("{error}");
             std::process::exit(1);
