@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./assets/oceanway/oceanway-ai-symbol-blue.svg" />
     <title>Oceanway Config · 界面预览</title>
     <style>
       #preview-notice {
@@ -23,15 +24,14 @@
       #root > .h-screen {
         height: calc(100vh - 34px);
       }
+      #preview-notice strong {
+        flex-shrink: 0;
+      }
     </style>
   </head>
   <body>
     <aside id="preview-notice" aria-label="界面预览说明">
-      <strong>界面预览</strong
-      ><span
-        >示例数据 ·
-        不读取本机记录、不执行安装和配置；真实使用请打开桌面应用。</span
-      >
+      <strong>界面预览</strong><span>示例数据 · 不写入本机配置，不会扣费</span>
     </aside>
     <div id="root"></div>
     <script type="module" src="./fixture.ts"></script>

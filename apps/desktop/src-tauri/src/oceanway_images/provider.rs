@@ -54,8 +54,18 @@ pub fn normalize_api_base(value: &str) -> Result<String, String> {
     Ok(url.to_string().trim_end_matches('/').into())
 }
 
-pub(super) fn is_oceanway_endpoint(url: &Url) -> bool {
-    normalize_api_base(url.as_str()).is_ok_and(|base| base == API_BASE)
+pub(crate) fn is_oceanway_endpoint(url: &Url) -> bool {
+    if url.origin().ascii_serialization() != "https://console.oceanway.tech"
+        || !url.username().is_empty() || url.password().is_some()
+        || url.query().is_some() || url.fragment().is_some() {
+        return false;
+    }
+    let path = url.path().strip_prefix('/').unwrap_or("").trim_end_matches('/');
+    if path.is_empty() || path == "v1" { return true; }
+    let series = path.strip_suffix("/v1").unwrap_or(path);
+    !series.is_empty() && series.len() <= 64
+        && series.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+        && !["admin", "console", "api", "v1beta", "v1", "pg", "mcp", "internal"].contains(&series)
 }
 
 pub(super) fn catalog_image_model(row: &serde_json::Value) -> bool {
@@ -326,6 +336,18 @@ mod catalog_tests {
         assert!(catalog_image_model(&json!({"id":"studio-v3","supportedProtocols":["openai-images"]})));
         assert!(!catalog_image_model(&json!({"id":"chat-alias","supported_endpoint_types":["openai","gemini"]})));
         assert!(!catalog_image_model(&json!({"id":"video-image","model_type":"video","supported_endpoint_types":["image-generation"]})));
+    }
+
+    #[test]
+    fn official_series_uses_metadata_without_trusting_custom_origins() {
+        for base in [API_BASE, "https://console.oceanway.tech/GPT/v1", "https://console.oceanway.tech/gpt/"] {
+            assert!(is_oceanway_endpoint(&Url::parse(base).unwrap()), "{base}");
+        }
+        for base in ["https://example.org/gpt/v1", "https://console.oceanway.tech:8443/gpt/v1",
+            "http://console.oceanway.tech/gpt/v1", "https://console.oceanway.tech/gpt/v1?other=true",
+            "https://console.oceanway.tech/console/v1", "https://console.oceanway.tech/proxy/other/v1"] {
+            assert!(!is_oceanway_endpoint(&Url::parse(base).unwrap()), "{base}");
+        }
     }
 
     #[test]

@@ -8,6 +8,7 @@
     "build": "pnpm tauri build",
     "tauri": "tauri",
     "dev:renderer": "vite",
+    "preview:desktop": "vite --host 127.0.0.1 --port 3012 --strictPort",
     "build:renderer": "vite build",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx,css,json}\"",

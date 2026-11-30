@@ -1,11 +1,14 @@
 // Explicit local renderer fixture. Not included in the production build inputs.
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
+import { previewPairing } from "./test-fixtures/media-pairing";
 import liveModelCatalog from "./test-fixtures/oceanway-model-catalog.json";
 import { OCEANWAY_API_BASE } from "./config/oceanway";
 if (!import.meta.env.DEV) throw new Error("Fixture is for development only");
 // Explicit UI samples only; no local application/version detection is performed.
 // ?empty=1 previews a new computer; ?desktop=only previews Codex GUI without CLI.
 const query = new URLSearchParams(window.location.search);
+if (query.get("media") === "1") previewPairing.open();
 const empty = query.get("empty") === "1";
 const desktopOnly = query.get("desktop") === "only";
 const codexDesktopInstalled =
@@ -34,6 +37,22 @@ localStorage.setItem("oceanway-last-view", "connection");
 localStorage.setItem("i18nextLng", "zh");
 mockWindows("main");
 mockIPC(async (command, args: any) => {
+  switch (command) {
+    case "oceanway_media_connections":
+      return previewPairing.connections();
+    case "oceanway_media_open_keys":
+      previewPairing.open();
+      await emit("oceanway-media-connect");
+      return;
+    case "oceanway_media_pending":
+      return previewPairing.pending();
+    case "oceanway_media_begin":
+      return previewPairing.begin(args.id, args.client);
+    case "oceanway_media_cancel":
+      return previewPairing.cancel(args.id);
+    case "oceanway_media_poll":
+      return previewPairing.poll(args.id);
+  }
   if (command === "oceanway_get_connection")
     return {
       configured,
@@ -194,9 +213,12 @@ mockIPC(async (command, args: any) => {
     return [];
   if (command === "plugin:app|version") return "0.1.1-fixture";
   if (command === "get_migration_result") return false;
-  if (command === "get_init_error" || command === "take_tray_navigation")
+  if (
+    command === "get_init_error" ||
+    command === "take_tray_navigation" ||
+    command === "tray_app_page_seen"
+  )
     return null;
-  if (command.startsWith("plugin:event|")) return 1;
   if (command.startsWith("plugin:log|")) return null;
   if (command.startsWith("plugin:window|"))
     return command.endsWith("scale_factor") ? 1 : false;
@@ -207,5 +229,16 @@ mockIPC(async (command, args: any) => {
   )
     return [];
   throw new Error(`Fixture does not implement ${command}`);
-});
+}, { shouldMockEvents: true });
+// The pinned Tauri mock expects `id` on unlisten; event.listen sends `eventId`.
+if (!("__TAURI_INTERNALS__" in window)) throw new Error("Mock IPC is missing");
+const internals = window.__TAURI_INTERNALS__ as {
+  invoke: typeof import("@tauri-apps/api/core").invoke;
+};
+const mockInvoke = internals.invoke;
+internals.invoke = (cmd, args, options) => {
+  if (cmd === "plugin:event|unlisten" && args && "eventId" in args)
+    return mockInvoke(cmd, { ...args, id: args.eventId }, options);
+  return mockInvoke(cmd, args, options);
+};
 await import("./main");

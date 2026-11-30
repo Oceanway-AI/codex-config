@@ -36,6 +36,7 @@ import {
 } from "@/lib/api/oceanway";
 import type { AppId } from "@/lib/api";
 import { OCEANWAY_API_BASE } from "@/config/oceanway";
+import { MediaConnections } from "./MediaConnections";
 import { ModelSelection } from "./ModelSelection";
 import {
   compatibleConversationModels,
@@ -423,6 +424,7 @@ export function OceanwayConfigPanel({
         className="min-h-0 flex-1 overflow-y-auto scroll-stable px-4 pb-8 pt-6 sm:px-6"
       >
         <div className="mx-auto max-w-[760px] space-y-6">
+          {!appId && <MediaConnections />}
           <ol
             aria-label="配置进度"
             className="flex items-center gap-2 text-caption sm:gap-4"

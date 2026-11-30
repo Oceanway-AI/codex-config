@@ -19,6 +19,10 @@ doctest = false
 default = []
 test-hooks = []
 
+[[example]]
+name = "media_host_fixture"
+required-features = ["test-hooks"]
+
 [build-dependencies]
 tauri-build = { version = "2.4.0", features = [] }
 
@@ -84,6 +88,7 @@ indexmap = { version = "2", features = ["serde"] }
 rust_decimal = "1.33"
 uuid = { version = "1.11", features = ["v4"] }
 sha2 = "0.10"
+getrandom = "0.3"
 hmac = "0.12"
 subtle = "2.6"
 json5 = "0.4"
@@ -104,6 +109,7 @@ libc = "0.2"
 winreg = "0.52"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_Security_Cryptography",
     "Win32_Globalization",
     "Win32_Storage_FileSystem",
     "Win32_Graphics_Gdi",

@@ -13,6 +13,7 @@ pub use image_api::{
     ImageTestRequest,
 };
 pub use provider::{configure, configure_at, normalize_api_base, read_api_key, read_provider_summary, ProviderSummary, API_BASE};
+pub(crate) use provider::is_oceanway_endpoint;
 
 pub(crate) fn catalog_image_model(row: &serde_json::Value) -> bool {
     provider::catalog_image_model(row)
@@ -45,7 +46,7 @@ pub fn mcp_server_spec(home: &std::path::Path) -> Result<serde_json::Value, Stri
     }))
 }
 
-fn installed_mcp_executable() -> Result<PathBuf, String> {
+pub(crate) fn installed_mcp_executable() -> Result<PathBuf, String> {
     let executable = std::env::current_exe()
         .map_err(|_| "Could not locate the installed Oceanway application.".to_string())?;
     #[cfg(target_os = "linux")]
