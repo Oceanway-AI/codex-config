@@ -86,8 +86,8 @@ CI 使用 `ditto -c -k --keepParent` 将 `.app` 打包为：
 
 ## GitHub Actions
 
-[build.yml](.github/workflows/build.yml) 在 `codex/**`、main/master、PR 或手动触发时构建 Windows x64、macOS arm64 和 macOS Intel，依次执行依赖安装、typecheck、全量前端测试、七组原生测试、安装包构建和包内 MCP smoke。七组原生测试分别作为独立步骤执行，任一失败都会停止该平台的后续打包。
+[build.yml](.github/workflows/build.yml) 在 `codex/**`、`main`、`master` 推送和 PR 上运行 Windows x64、macOS arm64 和 macOS Intel 的类型检查、前端测试和原生测试。日常 CI 不生成或上传桌面安装包。需要安装包时，在 Actions 手动运行工作流并选择目标分支，例如 `gh workflow run build.yml --ref main`。手动运行使用相同的检查；检查通过后才打包、验证包内 MCP 并上传制品。
 
 产物名称为 `Oceanway-Config-<platform>-<commit>`；Windows 另有 `Oceanway-Config-windows-native-<commit>` 供隔离集成测试。Actions 产物保留 14 天。
 
-[release.yml](.github/workflows/release.yml) 手动复用同一构建流程。开发分支 `codex/oceanway-config-rebuild` 三个平台全部成功后，自动更新 `oceanway-preview` 测试版 Release；README 顶部的固定下载链接指向这些安装包。Release 说明登记源码提交和构建记录，附件提供 SHA256。正式版本、签名更新包和更新清单另行发布。
+[release.yml](.github/workflows/release.yml) 也是手动打包入口。只有从 `codex/oceanway-config-rebuild` 手动打包、三个目标全部成功且分支提交未变时，才更新 `oceanway-preview`；从 `main` 手动打包仅上传 Actions 制品。正式版本、签名更新包和更新清单另行发布。
