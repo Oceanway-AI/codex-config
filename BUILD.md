@@ -86,8 +86,8 @@ CI 使用 `ditto -c -k --keepParent` 将 `.app` 打包为：
 
 ## GitHub Actions
 
-[build.yml](.github/workflows/build.yml) 在 `codex/**`、`main`、`master` 推送和 PR 上运行 Windows x64、macOS arm64 和 macOS Intel 的类型检查、前端测试和原生测试。日常 CI 不生成或上传桌面安装包。需要安装包时，在 Actions 手动运行工作流并选择目标分支，例如 `gh workflow run build.yml --ref main`。手动运行使用相同的检查；检查通过后才打包、验证包内 MCP 并上传制品。
+[build.yml](.github/workflows/build.yml) 仅在新建或重新打开目标为 `main` 的 PR 时运行。Windows x64、macOS arm64 和 macOS Intel 各自通过类型检查、前端测试及原生测试后，生成安装包、验证包内 MCP 并上传制品。分支 push、向已有 PR 追加提交、合并 PR 和手动 dispatch 均不触发打包。
 
 产物名称为 `Oceanway-Config-<platform>-<commit>`；Windows 另有 `Oceanway-Config-windows-native-<commit>` 供隔离集成测试。Actions 产物保留 14 天。
 
-[release.yml](.github/workflows/release.yml) 也是手动打包入口。只有从 `codex/oceanway-config-rebuild` 手动打包、三个目标全部成功且分支提交未变时，才更新 `oceanway-preview`；从 `main` 手动打包仅上传 Actions 制品。正式版本、签名更新包和更新清单另行发布。
+PR 的安装包只作为该次运行的 Artifacts，不覆盖 `oceanway-preview`。正式版本、签名更新包和更新清单另行发布。

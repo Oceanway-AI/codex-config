@@ -1,8 +1,8 @@
 name: Verify desktop offline downloads
 on:
-  workflow_dispatch:
-  push:
-    branches: ["codex/oceanway-config-rebuild"]
+  pull_request:
+    branches: [main]
+    types: [opened, reopened]
     paths:
       - ".github/workflows/verify-agent-downloads.yml"
       - "scripts/agent-downloads/**"

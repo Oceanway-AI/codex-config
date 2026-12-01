@@ -1,8 +1,9 @@
 name: Verify native media MCP
 on:
   workflow_dispatch:
-  push:
-    branches: ["codex/**"]
+  pull_request:
+    branches: [main]
+    types: [opened, reopened]
     paths:
       - "apps/desktop/src-tauri/src/oceanway_images/**"
       - ".github/workflows/media-mcp.yml"

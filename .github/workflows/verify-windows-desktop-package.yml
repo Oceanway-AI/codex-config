@@ -2,7 +2,9 @@ name: Verify Windows offline package installation
 on:
   push:
     tags: ['qa-codex-lifecycle-*']
-    branches: [codex/oceanway-config-rebuild]
+  pull_request:
+    branches: [main]
+    types: [opened, reopened]
     paths:
       - scripts/agent-downloads/install-desktop.ps1
       - apps/desktop/src-tauri/src/oceanway_codex_windows.ps1
