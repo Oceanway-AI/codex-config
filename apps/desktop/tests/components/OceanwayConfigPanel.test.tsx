@@ -71,7 +71,7 @@ function mount(appId?: AppId, onOpenApps?: () => void) {
   );
 }
 async function connect(user: ReturnType<typeof userEvent.setup>) {
-  const input = screen.getByLabelText("Oceanway API Key", {
+  const input = screen.getByLabelText("API Key", {
     selector: "input",
   });
   await waitFor(() => expect(input).toBeEnabled());
@@ -130,6 +130,22 @@ beforeEach(() => {
 });
 
 describe("Oceanway guided configuration", () => {
+  it("enables Oceanway video only by explicit choice and independently of the image model", async () => {
+    const user=userEvent.setup();
+    vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
+      baseUrl:"https://console.oceanway.tech/v1",checkedAt:"fixture",videoAvailable:true,
+      models:[{id:"gpt-fixture",modelType:"text"}],
+    });
+    mount("codex");
+    await connect(user);
+    const video=screen.getByRole("checkbox",{name:/启用视频生成/});
+    expect(video).not.toBeChecked();
+    await user.click(video);
+    await user.click(screen.getByRole("button",{name:"一键配置"}));
+    const request=vi.mocked(oceanwayApi.apply).mock.calls[0][0];
+    expect(request.enableVideo).toBe(true);
+    expect(request.imageModel).toBeUndefined();
+  });
   it("defaults to Console and uses the edited service address for checking and saving", async () => {
     const user = userEvent.setup();
     const page = mount("codex");
@@ -141,14 +157,18 @@ describe("Oceanway guided configuration", () => {
     const edited = screen.getByLabelText("服务地址（Base URL）");
     await user.clear(edited);
     await user.type(edited, "https://example.com:8443/custom/v1/");
+    expect(screen.getByRole("button", { name: "连接并继续" })).toBeDisabled();
+    await user.type(screen.getByLabelText("API Key"), "fixture-key");
     expect(screen.queryByRole("button", { name: "一键配置" })).toBeNull();
     vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
       models,
       baseUrl: "https://example.com:8443/custom/v1",
+      videoAvailable: true,
       checkedAt: "2026-11-03",
     });
     await user.click(screen.getByRole("button", { name: "连接并继续" }));
     expect(await screen.findByText("服务已连接")).toBeVisible();
+    expect(screen.queryByRole("checkbox",{name:/启用视频生成/})).toBeNull();
     expect(oceanwayApi.checkKey).toHaveBeenLastCalledWith(
       "fixture-key",
       "https://example.com:8443/custom/v1/",
@@ -329,7 +349,7 @@ describe("Oceanway guided configuration", () => {
         name: "Kimi Code Desktop 尚未开放 Oceanway 接入",
       }),
     ).toBeVisible();
-    expect(screen.queryByLabelText("Oceanway API Key")).toBeNull();
+    expect(screen.queryByLabelText("API Key")).toBeNull();
     expect(screen.queryByRole("button", { name: "重新检测" })).toBeNull();
     expect(screen.queryByRole("button", { name: "连接并继续" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "管理应用安装" }));
@@ -484,7 +504,7 @@ describe("Oceanway guided configuration", () => {
     await user.click(screen.getByRole("button", { name: "返回调整" }));
     await user.click(screen.getByRole("button", { name: "更换 Key 或地址" }));
     expect(
-      screen.getByLabelText("Oceanway API Key", { selector: "input" }),
+      screen.getByLabelText("API Key", { selector: "input" }),
     ).toHaveValue("");
     expect(Object.values(localStorage)).not.toContain("fixture-key");
   });
@@ -495,7 +515,7 @@ describe("Oceanway guided configuration", () => {
     await connect(user);
     await user.click(screen.getByRole("button", { name: "更换 Key 或地址" }));
     await user.type(
-      screen.getByLabelText("Oceanway API Key", { selector: "input" }),
+      screen.getByLabelText("API Key", { selector: "input" }),
       "-changed",
     );
     expect(screen.queryByRole("button", { name: "一键配置" })).toBeNull();
@@ -719,7 +739,7 @@ describe("Oceanway guided configuration", () => {
       name: "下载安装 Codex",
     });
     await user.type(
-      screen.getByLabelText("Oceanway API Key", { selector: "input" }),
+      screen.getByLabelText("API Key", { selector: "input" }),
       "kept-fixture-key",
     );
     await user.click(install);
@@ -737,7 +757,7 @@ describe("Oceanway guided configuration", () => {
       ).toBeChecked(),
     );
     expect(
-      screen.getByLabelText("Oceanway API Key", { selector: "input" }),
+      screen.getByLabelText("API Key", { selector: "input" }),
     ).toHaveValue("kept-fixture-key");
     expect(screen.queryByRole("button", { name: "下载安装 Codex" })).toBeNull();
   });

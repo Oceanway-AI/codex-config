@@ -15,6 +15,7 @@ static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderSummary {
+    pub video_enabled: bool,
     pub endpoint: String,
     pub key_configured: bool,
     pub default_image_model: Option<String>,
@@ -26,6 +27,8 @@ pub struct ProviderSummary {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct DiskRecord {
     version: u32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    video_enabled: bool,
     #[serde(default = "default_api_base")]
     base_url: String,
     api_key: String,
@@ -166,12 +169,24 @@ pub fn configure_at(
     default_model: Option<&str>,
     allowed_models: &[String],
 ) -> Result<ProviderSummary, String> {
+    configure_media_at(home, base_url, api_key, default_model, allowed_models, false)
+}
+
+pub fn configure_media_at(
+    home: &Path, base_url: &str, api_key: &str, default_model: Option<&str>,
+    allowed_models: &[String], video_enabled: bool,
+) -> Result<ProviderSummary, String> {
+    let base_url = normalize_api_base(base_url)?;
+    if video_enabled && base_url != API_BASE {
+        return Err("视频 MCP 仅适用于 Oceanway 官方站点".into());
+    }
     let mut models = allowed_models.to_vec();
     models.sort();
     models.dedup();
     let record = DiskRecord {
         version: 1,
-        base_url: normalize_api_base(base_url)?,
+        base_url,
+        video_enabled,
         api_key: api_key.trim().into(),
         default_model: default_model
             .filter(|model| !model.is_empty())
@@ -188,6 +203,7 @@ pub fn configure_at(
 
 fn summary(record: &DiskRecord) -> ProviderSummary {
     ProviderSummary {
+        video_enabled: record.video_enabled && record.base_url == API_BASE,
         endpoint: record.base_url.clone(),
         key_configured: true,
         default_image_model: record.default_model.clone(),
@@ -286,7 +302,7 @@ pub(super) fn fetch_image_models(base: &str, key: &str) -> Result<Vec<String>, S
     };
     let available = read(client.get(format!("{base}/models")).bearer_auth(key)
         .send().map_err(|_| "Could not load models available to this Key. Please retry.")?)?;
-    let mut origin = Url::parse(&base).map_err(|_| "Invalid Oceanway endpoint.")?;
+    let origin = Url::parse(&base).map_err(|_| "Invalid Oceanway endpoint.")?;
     if !is_oceanway_endpoint(&origin) {
         let rows = available["data"].as_array().ok_or("Invalid model list.")?;
         let mut models: Vec<_> = rows.iter().filter(|row|catalog_image_model(row))
@@ -294,9 +310,8 @@ pub(super) fn fetch_image_models(base: &str, key: &str) -> Result<Vec<String>, S
         models.sort(); models.dedup();
         return Ok(models);
     }
-    origin.set_path("/api/platform/v1/public/offering");
-    let offering = read(client.get(origin).send()
-        .map_err(|_| "Could not load Oceanway image capabilities. Please retry.")?)?;
+    let summaries = super::catalog::image_summaries()?;
+    let offering = serde_json::json!({"data":{"models":summaries}});
     select_image_models(&available, &offering)
 }
 
@@ -337,6 +352,10 @@ mod catalog_tests {
         assert_eq!(summary.endpoint,"https://example.com:8443/custom/v1");
         assert_eq!(read_record(&home).unwrap().api_base,summary.endpoint);
         assert_eq!(read_provider_summary(&home).unwrap().endpoint,summary.endpoint);
+        assert_eq!(read_api_key(&home, "https://example.com:8443/custom/v1/").unwrap(), "test-key");
+        for other in ["https://other.example/v1", "https://example.com:8443/another/v1", API_BASE] {
+            assert!(read_api_key(&home, other).is_err());
+        }
         let mut record: serde_json::Value = serde_json::from_slice(&fs::read(home.join(RECORD_NAME)).unwrap()).unwrap();
         record.as_object_mut().unwrap().remove("baseUrl");
         fs::write(home.join(RECORD_NAME),serde_json::to_vec(&record).unwrap()).unwrap();
@@ -408,8 +427,12 @@ mod catalog_tests {
 
 /// Backend-only access for configuring agent adapters. Never register this as an
 /// IPC command, serialize its return value, or include it in diagnostic logs.
-pub fn read_api_key(home: &Path) -> Result<String, String> {
-    Ok(load(home)?.0.api_key)
+pub fn read_api_key(home: &Path, base: &str) -> Result<String, String> {
+    let record = load(home)?.0;
+    if normalize_api_base(base)? != normalize_api_base(&record.base_url)? {
+        return Err("服务地址已变更，请输入该站点的 API Key".into());
+    }
+    Ok(record.api_key)
 }
 
 pub(super) fn read_record(home: &Path) -> Result<ProviderRecord, String> {
@@ -426,10 +449,22 @@ pub(super) fn read_record(home: &Path) -> Result<ProviderRecord, String> {
     })
 }
 
+/// Check permission and read credentials from the same file snapshot.
+pub(super) fn video_connection(home: &Path) -> Result<(String, String), String> {
+    let (record, _) = load(home)?;
+    if !record.video_enabled || normalize_api_base(&record.base_url)? != API_BASE {
+        return Err("Video generation is not enabled for the current site.".into());
+    }
+    #[cfg(test)]
+    if let Some(base) = record.fixture_base { return Ok((base, record.api_key)); }
+    Ok((API_BASE.into(), record.api_key))
+}
+
 #[cfg(test)]
 pub(super) fn fixture(home: &Path, base: &str, key: &str, model: &str) {
     let record = DiskRecord {
         version: 1,
+        video_enabled: false,
         base_url: base.into(),
         api_key: key.into(),
         default_model: Some(model.into()),
@@ -437,5 +472,13 @@ pub(super) fn fixture(home: &Path, base: &str, key: &str, model: &str) {
         fixture_base: Some(base.into()),
     };
     // Deliberately accept malformed fixture credentials so loader rejection is tested.
+    write_record(home, &record).unwrap();
+}
+
+#[cfg(test)]
+pub(super) fn video_fixture(home: &Path, base: &str, key: &str) {
+    configure_media_at(home, API_BASE, key, None, &[], true).unwrap();
+    let (mut record, _) = load(home).unwrap();
+    record.fixture_base = Some(base.into());
     write_record(home, &record).unwrap();
 }

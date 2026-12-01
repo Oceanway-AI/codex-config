@@ -8,6 +8,8 @@
 
 阅读入口：[产品与流程](#product) · [功能要求](#features) · [图片 MCP 设计](#image-mcp) · [验收](#acceptance) · [变更记录](#changes)
 
+**2026-12-01 分支实施范围（CFG-R01 / CFG-R04）**：一个当前媒体站点，一组地址和 Key，不增加站点列表。自定义 New API 保留五个图片工具，复用 PR #7 的图片协议实现 `05b5bff`。官方 Console 使用同一 stdio MCP，Key 有可用视频型号并在配置器显式启用后，增加 `get_video_models`、`generate_video` 和 `get_video_job`。其他站点不能列出或直接调用视频工具，换站后旧宿主的缓存不能继续提交视频。客户端没有另一个 PKCE 配对流程；公开原生 `/v1/videos` 接受用户自己的 Key。本节描述开发分支，并非安装包发布或生产付费验收记录。
+
 <a id="product"></a>
 
 ## 1. 产品与使用流程

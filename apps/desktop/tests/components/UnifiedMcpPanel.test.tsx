@@ -194,6 +194,30 @@ describe("UnifiedMcpPanel", () => {
     expect(screen.queryByText("mcpPage.noMatch")).not.toBeInTheDocument();
   });
 
+  it("offers the built-in Oceanway connector before installation without enabling any app", async () => {
+    const configure = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UnifiedMcpPanel onConfigureOceanway={configure} />
+      </QueryClientProvider>,
+    );
+    const builtin = within(screen.getByRole("region", { name: "Oceanway MCP" }));
+    expect(builtin.getByText(/未配置/)).toBeVisible();
+    expect(screen.queryByText("mcpPage.emptyTitle")).not.toBeInTheDocument();
+    await userEvent.click(builtin.getByRole("button", { name: "配置连接" }));
+    expect(configure).toHaveBeenCalledOnce();
+    expect(mocks.toggle).not.toHaveBeenCalled();
+  });
+
+  it("displays an existing managed image server once, under its current name", () => {
+    mocks.serversMap = { oceanway_images: makeServer("oceanway_images", {
+      name: "Oceanway 图片", tags: ["oceanway-managed"], apps: { codex: true },
+    }) };
+    renderPanel();
+    expect(screen.getByText("Oceanway MCP")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "配置连接" })).not.toBeInTheDocument();
+  });
+
   it("shows the load error instead of the empty state", () => {
     mocks.isError = true;
     renderPanel();

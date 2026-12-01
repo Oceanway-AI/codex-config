@@ -25,7 +25,7 @@ def snapshot(directory):
     }
 
 
-def check(executable):
+def check(executable, video_enabled=False):
     executable = executable.resolve(strict=True)
     if not executable.is_file():
         raise ValueError("--executable must name the built application file")
@@ -40,6 +40,7 @@ def check(executable):
             json.dumps({
                 "version": 1,
                 "apiKey": FIXTURE_KEY,
+                "videoEnabled": video_enabled,
                 "defaultModel": None,
                 "allowedModels": [],
             }) + "\n",
@@ -113,7 +114,8 @@ def check(executable):
             assert "tools" in initialized["capabilities"], "MCP tools capability missing"
             send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             listed = request(2, "tools/list", {})
-            assert {tool["name"] for tool in listed["tools"]} == TOOLS
+            expected = TOOLS | ({"get_video_models", "generate_video", "get_video_job"} if video_enabled else set())
+            assert {tool["name"] for tool in listed["tools"]} == expected
             generate = next(tool for tool in listed["tools"] if tool["name"] == "generate_images")
             properties = generate["inputSchema"]["properties"]
             assert properties["count"]["default"] == 1
@@ -129,7 +131,7 @@ def check(executable):
             print(json.dumps({
                 "ok": True,
                 "executable": str(executable),
-                "checks": ["initialize", "five-image-tools", "EOF-exit", "unicode-space-home",
+                "checks": ["initialize", f"{len(expected)}-media-tools", "EOF-exit", "unicode-space-home",
                            "unrelated-cwd", "no-runtime-PATH", "app-data-unchanged"],
                 "imageRequests": 0,
                 "note": "Discovery only; no tools/call or HTTP generation request was made.",
@@ -150,3 +152,4 @@ if __name__ == "__main__":
     parser.add_argument("--executable", required=True, type=Path)
     options = parser.parse_args()
     check(options.executable)
+    check(options.executable, video_enabled=True)

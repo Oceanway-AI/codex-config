@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export interface ConnectionSummary {
+  videoEnabled?: boolean;
   configured: boolean;
   keyPreview: string | null;
   baseUrl: string;
@@ -15,6 +16,7 @@ export interface OceanwayModel {
   modelType?: string;
 }
 export interface ModelCatalog {
+  videoAvailable?: boolean;
   baseUrl: string;
   models: OceanwayModel[];
   checkedAt: string;
@@ -30,6 +32,7 @@ export interface DetectedApp {
   reason?: string;
 }
 export interface ApplyRequest {
+  enableVideo?: boolean;
   apiKey: string;
   closeCodexConfirmed?: boolean;
   baseUrl: string;
@@ -43,6 +46,7 @@ export interface ApplyResult {
     ok: boolean;
     message: string;
     imageConfigured?: boolean;
+    videoConfigured?: boolean;
     imageMessage?: string | null;
   }[];
   restartRequired: boolean;

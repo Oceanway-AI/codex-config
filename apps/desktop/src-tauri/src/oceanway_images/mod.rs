@@ -7,12 +7,14 @@
 pub mod image_api;
 pub mod mcp_stdio;
 mod provider;
+mod catalog;
+mod video_api;
 
 pub use image_api::{
     ImageCapabilities, ImageItem, ImageJob, ImageJobs, ImageOutput, ImageSubmissionGuard,
     ImageTestRequest,
 };
-pub use provider::{configure, configure_at, normalize_api_base, read_api_key, read_provider_summary, ProviderSummary, API_BASE};
+pub use provider::{configure, configure_at, configure_media_at, normalize_api_base, read_api_key, read_provider_summary, ProviderSummary, API_BASE};
 
 pub(crate) fn catalog_image_model(row: &serde_json::Value) -> bool {
     provider::catalog_image_model(row)

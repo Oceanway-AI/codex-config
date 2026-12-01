@@ -95,6 +95,7 @@ export function OceanwayConfigPanel({
     Record<string, string[]>
   >({});
   const [imageModel, setImageModel] = useState("");
+  const [enableVideo, setEnableVideo] = useState(false);
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [busy, setBusy] = useState<"load" | "check" | "save" | "launch" | null>(
     "load",
@@ -110,6 +111,9 @@ export function OceanwayConfigPanel({
   const initialized = useRef(false);
   const detectedIds = useRef<string[]>([]);
   const pictures = imageModels(catalog?.models ?? []);
+  const officialVideo = catalog?.baseUrl === OCEANWAY_API_BASE && !!catalog.videoAvailable;
+  const canReuseKey = connection?.configured &&
+    baseUrl.trim().replace(/\/+$/, "") === connection.baseUrl.replace(/\/+$/, "");
   const displayed = appId ? apps.filter((a) => a.appId === appId) : apps;
   const canSave =
     !!catalog &&
@@ -122,7 +126,7 @@ export function OceanwayConfigPanel({
   const appName = (id: string) => apps.find((a) => a.appId === id)?.name ?? id;
   const resultComplete =
     result?.results.length &&
-    result.results.every((r) => r.ok && (!imageModel || r.imageConfigured));
+    result.results.every((r) => r.ok && (!imageModel || r.imageConfigured) && (!enableVideo || r.videoConfigured));
 
   async function refresh() {
     setBusy("load");
@@ -223,6 +227,7 @@ export function OceanwayConfigPanel({
     setOtherModels({});
     setEditingModels({});
     setImageModel("");
+    setEnableVideo(false);
     setSelectedImages([]);
     setEditingImage(false);
     setError("");
@@ -241,6 +246,8 @@ export function OceanwayConfigPanel({
       setBaseUrl(data.baseUrl);
       const sameConnection =
         !key.trim() && data.baseUrl === connection?.baseUrl;
+      setEnableVideo(!!(sameConnection && data.baseUrl === OCEANWAY_API_BASE &&
+        data.videoAvailable && connection?.videoEnabled));
       const selectionFor = (id: string) => {
         const saved = sameConnection ? connection?.appModels?.[id] : undefined;
         let choices = compatibleConversationModels(
@@ -309,6 +316,7 @@ export function OceanwayConfigPanel({
     try {
       const response = await oceanwayApi.apply({
         apiKey: key.trim(),
+        ...(officialVideo && enableVideo ? { enableVideo: true } : {}),
         ...(closeCodexConfirmed ? { closeCodexConfirmed: true } : {}),
         baseUrl: catalog!.baseUrl,
         apps: selected.map((id) => ({
@@ -535,7 +543,7 @@ export function OceanwayConfigPanel({
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!busy && (key.trim() || connection?.configured))
+                      if (!busy && (key.trim() || canReuseKey))
                         void check();
                     }}
                   >
@@ -543,13 +551,13 @@ export function OceanwayConfigPanel({
                       htmlFor="oceanway-key"
                       className="text-body font-semibold"
                     >
-                      Oceanway API Key
+                      API Key
                     </label>
                     <p
                       id="oceanway-key-hint"
                       className="mt-1 text-caption text-fg-3"
                     >
-                      粘贴 API Key，默认使用 Oceanway，也可以修改服务地址。
+                      使用下方服务地址对应的 API Key。
                     </p>
                     <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                       <div className="relative min-w-0 flex-1">
@@ -562,7 +570,7 @@ export function OceanwayConfigPanel({
                           value={key}
                           disabled={!!busy}
                           placeholder={
-                            connection?.configured
+                            canReuseKey
                               ? "Key 已保存，可直接连接"
                               : "粘贴你的 API Key"
                           }
@@ -588,7 +596,7 @@ export function OceanwayConfigPanel({
                         variant="solid"
                         className="h-10 px-5"
                         disabled={
-                          !!busy || (!key.trim() && !connection?.configured)
+                          !!busy || (!key.trim() && !canReuseKey)
                         }
                       >
                         {busy === "check" ? (
@@ -617,7 +625,7 @@ export function OceanwayConfigPanel({
                           onChange={(e) => {
                             addressEdited.current = true;
                             setBaseUrl(e.target.value);
-                            changeKey(key);
+                            changeKey(catalog ? "" : key);
                           }}
                         />
                         <Button
@@ -627,7 +635,7 @@ export function OceanwayConfigPanel({
                           onClick={() => {
                             addressEdited.current = true;
                             setBaseUrl(OCEANWAY_API_BASE);
-                            changeKey(key);
+                            changeKey(catalog ? "" : key);
                           }}
                         >
                           恢复默认
@@ -898,22 +906,35 @@ export function OceanwayConfigPanel({
                 )}
               </section>
               <section
-                aria-label="对话生图"
+                aria-label="在对话中生成图片和视频"
                 className="rounded-panel border border-border bg-subtle p-4"
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <Image className="h-5 w-5 shrink-0 text-fg-2" />
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-body font-medium">对话中直接生图</h3>
+                    <h3 className="text-body font-medium">在对话中生成图片和视频</h3>
                     <p className="mt-1 text-caption text-fg-3">
                       {!catalog
-                        ? "有图片模型时自动配好，告诉 AI 想画什么就行。"
+                        ? "图片：连接后可选择模型。"
                         : imageModel
                           ? `共 ${pictures.length} 个图片模型，可在对话中选择，支持一次生成多张。`
                           : pictures.length
                             ? "本次不修改生图设置。"
                             : "当前 Key 暂未开通图片模型，可以先使用对话。"}
                     </p>
+                    {officialVideo ? (
+                      <label className="mt-2 flex items-center gap-2 text-body">
+                        <Checkbox checked={enableVideo} disabled={!!busy}
+                          onCheckedChange={(value) => setEnableVideo(value === true)} />
+                        为使用此站点 MCP 的应用启用视频生成（按实际调用计费）
+                      </label>
+                    ) : (
+                      <p className="mt-1 text-caption text-fg-3">
+                        {!catalog ? "视频：仅 Oceanway 官方站点支持，连接后检查 Key 权限。"
+                          : catalog.baseUrl === OCEANWAY_API_BASE ? "视频：当前 Key 没有可用的视频模型。"
+                          : "此 New API 站点使用原有图片 MCP，不启用视频。"}
+                      </p>
+                    )}
                   </div>
                   {catalog && pictures.length > 0 && (
                     <Button
@@ -1060,11 +1081,14 @@ export function OceanwayConfigPanel({
                         <p className="mt-3 text-body text-fg-2">
                           生图已配好，试着说：“帮我画两张海边日落。”
                         </p>
-                      ) : item.imageMessage ? (
+                      ) : !item.videoConfigured && item.imageMessage ? (
                         <p className="mt-3 break-words text-body text-warning-text">
                           生图：{item.imageMessage}
                         </p>
                       ) : null)}
+                    {item.ok && item.videoConfigured && (
+                      <p className="mt-3 text-body text-fg-2">视频 MCP 已配好，可在对话中生成视频。</p>
+                    )}
                     <details className="mt-3 text-caption text-fg-3">
                       <summary className="w-fit cursor-pointer rounded focus-visible:outline focus-visible:outline-2">
                         配置详情

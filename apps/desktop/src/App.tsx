@@ -1722,7 +1722,10 @@ function App() {
         );
       case "mcp":
         return (
-          <UnifiedMcpPanel onInteractionBlockedChange={setMcpManagementBusy} />
+          <UnifiedMcpPanel
+            onInteractionBlockedChange={setMcpManagementBusy}
+            onConfigureOceanway={OCEANWAY_EDITION ? () => openPage("connection") : undefined}
+          />
         );
       case "skills":
       case "skillsDiscovery":

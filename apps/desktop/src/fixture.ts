@@ -2,6 +2,7 @@
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import liveModelCatalog from "./test-fixtures/oceanway-model-catalog.json";
 import { OCEANWAY_API_BASE } from "./config/oceanway";
+import type { McpServersMap } from "./types";
 if (!import.meta.env.DEV) throw new Error("Fixture is for development only");
 // Explicit UI samples only; no local application/version detection is performed.
 // ?empty=1 previews a new computer; ?desktop=only previews Codex GUI without CLI.
@@ -30,13 +31,16 @@ let configured = false;
 let savedBaseUrl = OCEANWAY_API_BASE;
 let configuredApps: string[] = [];
 let savedImageModel: string | null = null;
-localStorage.setItem("oceanway-last-view", "connection");
+let savedVideo = false;
+const servers: McpServersMap = {};
+localStorage.setItem("oceanway-last-view", query.get("media") === "1" ? "mcp" : "connection");
 localStorage.setItem("i18nextLng", "zh");
 mockWindows("main");
 mockIPC(async (command, args: any) => {
   if (command === "oceanway_get_connection")
     return {
       configured,
+      videoEnabled: savedVideo,
       keyPreview: configured ? "fixture…key" : null,
       baseUrl: savedBaseUrl,
       configuredApps,
@@ -116,6 +120,7 @@ mockIPC(async (command, args: any) => {
     if (base.pathname === "/") base.pathname = "/v1";
     return {
       ...liveModelCatalog,
+      videoAvailable: base.toString().replace(/\/+$/, "") === OCEANWAY_API_BASE && query.get("videos") !== "0",
       baseUrl: base.toString().replace(/\/+$/, ""),
       models: liveModelCatalog.models.filter(
         (model) => query.get("images") !== "0" || model.modelType !== "image",
@@ -131,10 +136,24 @@ mockIPC(async (command, args: any) => {
     savedBaseUrl = args.request.baseUrl ?? savedBaseUrl;
     configuredApps = args.request.apps.map((a: any) => a.appId);
     savedImageModel = args.request.imageModel ?? savedImageModel;
+    savedVideo = savedBaseUrl === OCEANWAY_API_BASE && args.request.enableVideo === true && query.get("videos") !== "0";
+    if ((args.request.imageModel || savedVideo) && query.get("error") !== "image") {
+      const server = servers.oceanway_images ??= {
+        id: "oceanway_images",
+        name: "Oceanway MCP",
+        server: { command: "oceanway-config", args: ["--image-mcp-stdio"] },
+        apps: { claude: false, codex: false, gemini: false, opencode: false, openclaw: false, hermes: false },
+        tags: ["image", "oceanway-managed"],
+      };
+      for (const app of configuredApps) {
+        server.apps[app as keyof typeof server.apps] = true;
+      }
+    }
     return {
       results: args.request.apps.map((a: any) => ({
         appId: a.appId,
         ok: true,
+        videoConfigured: savedVideo && query.get("error") !== "image",
         message: "界面测试：配置结果示例",
         imageConfigured:
           !!args.request.imageModel &&
@@ -177,6 +196,18 @@ mockIPC(async (command, args: any) => {
   )
     return {};
   if (command === "get_current_provider") return "";
+  if (command === "get_mcp_servers") return structuredClone(servers);
+  if (command === "toggle_mcp_app") {
+    const server = servers[args.serverId];
+    if (!server) throw new Error("MCP 不存在");
+    server.apps[args.app as keyof typeof server.apps] = args.enabled;
+    return;
+  }
+  if (command === "upsert_mcp_server") {
+    servers[args.server.id] = structuredClone(args.server);
+    return;
+  }
+  if (command === "delete_mcp_server") return delete servers[args.id];
   if (command === "get_proxy_status")
     return { running: false, currentProviders: [], totalRequests: 0 };
   if (command === "get_app_mode")
