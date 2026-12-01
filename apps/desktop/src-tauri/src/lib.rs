@@ -272,19 +272,30 @@ fn runtime_log_level_allows(level: log::Level, max_level: log::LevelFilter) -> b
     max_level.to_level().is_some_and(|maximum| level <= maximum)
 }
 
-/// 统一处理 ccswitch:// 深链接 URL
+/// 处理 Oceanway 网站连接请求。
 ///
 /// - 解析 URL，把结果（或错误）暂存为待处理深链接，再发 `deeplink-pending` 通知前端来读
 ///   （前端可能还没挂载，见 `deeplink::PendingDeepLink`）
 /// - 可选：聚焦主窗口
 fn handle_deeplink_url(
-    _app: &tauri::AppHandle,
-    _url_str: &str,
-    _focus_main_window: bool,
+    app: &tauri::AppHandle,
+    url_str: &str,
+    focus_main_window: bool,
     _source: &str,
 ) -> bool {
-    // Connection settings are entered in the setup form. Provider URL imports are disabled.
-    false
+    let Some(link) = deeplink::new_api_link(url_str) else { return false; };
+    deeplink::set_pending_deeplink(link);
+    let _ = app.emit_to("main", "deeplink-pending", ());
+    if focus_main_window {
+        if let Some(window) = app.get_webview_window("main") {
+            #[cfg(target_os = "windows")]
+            let _ = window.set_skip_taskbar(false);
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    }
+    true
 }
 
 /// 更新托盘菜单的Tauri命令
@@ -361,9 +372,6 @@ fn handle_second_instance(app: &tauri::AppHandle, args: Vec<String>) {
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     log::debug!("Args count: {}", args.len());
-    for (i, arg) in args.iter().enumerate() {
-        log::debug!("  arg[{i}]: {}", url_for_log(arg));
-    }
 
     if crate::lightweight::is_lightweight_mode() {
         if let Err(e) = crate::lightweight::exit_lightweight_mode(app) {
@@ -1114,11 +1122,14 @@ pub fn run() {
                 {
                     // Use Tauri's path API to get correct path (includes app identifier)
                     // tauri-plugin-deep-link writes to: ~/.local/share/ai.oceanway.config/applications/oceanway-config-handler.desktop
-                    // Only register if .desktop file doesn't exist to avoid overwriting user customizations
+                    // Upgrade older handler files that only registered oceanway-config.
                     let should_register = app
                         .path()
                         .data_dir()
-                        .map(|d| !d.join("applications/oceanway-config-handler.desktop").exists())
+                        .map(|d| std::fs::read_to_string(d.join("applications/oceanway-config-handler.desktop"))
+                            .map(|entry| !entry.lines().filter_map(|line| line.strip_prefix("MimeType="))
+                                .flat_map(|mimes| mimes.split(';')).any(|mime| mime == "x-scheme-handler/oceanway"))
+                            .unwrap_or(true))
                         .unwrap_or(true);
 
                     if should_register {
@@ -1156,12 +1167,11 @@ pub fn run() {
                         }
                     }
 
-                    for (i, url) in urls.iter().enumerate() {
+                    for url in &urls {
                         let url_str = url.as_str();
-                        log::debug!("  URL[{i}]: {}", url_for_log(url_str));
 
                         if handle_deeplink_url(&app_handle, url_str, true, "on_open_url") {
-                            break; // Process only first ccswitch:// URL
+                            break;
                         }
                     }
                 }
@@ -1445,6 +1455,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             oceanway::oceanway_get_connection,
+            oceanway::oceanway_mcp_details,
             oceanway::oceanway_check_key,
             oceanway::oceanway_detect_apps,
             oceanway::oceanway_apply_config,

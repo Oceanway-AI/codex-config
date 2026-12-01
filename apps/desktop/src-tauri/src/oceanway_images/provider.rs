@@ -74,7 +74,10 @@ pub(super) fn catalog_image_model(row: &serde_json::Value) -> bool {
                 types.iter().any(|kind|kind.as_str()==Some("openai-images"))) {
         return true;
     }
-    let Some(id) = row["id"].as_str() else { return false; };
+    row["id"].as_str().is_some_and(image_model_id)
+}
+
+pub(crate) fn image_model_id(id: &str) -> bool {
     let id = id.to_ascii_lowercase();
     ["gpt-image", "dall-e", "imagen", "flux", "stable-diffusion", "nano-banana"].iter().any(|part|id.contains(part))
         || id.split(['-', '_', '/']).any(|part| part == "image")

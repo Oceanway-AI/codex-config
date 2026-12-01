@@ -35,6 +35,7 @@ import {
   type ApplyResult,
 } from "@/lib/api/oceanway";
 import type { AppId } from "@/lib/api";
+import type { WebsiteConnection } from "@/lib/api/oceanway";
 import { OCEANWAY_API_BASE } from "@/config/oceanway";
 import { ModelSelection } from "./ModelSelection";
 import {
@@ -70,17 +71,23 @@ const available = (app: DetectedApp) =>
 export function OceanwayConfigPanel({
   appId,
   onOpenApps,
+  websiteImport,
+  onImportReceived,
 }: {
   appId?: AppId;
   onOpenApps?: () => void;
+  websiteImport?: WebsiteConnection;
+  onImportReceived?: () => void;
 }) {
   const queryClient = useQueryClient();
   const installer = useAgentInstaller();
   const [connection, setConnection] = useState<ConnectionSummary>();
   const [apps, setApps] = useState<DetectedApp[]>([]);
-  const [key, setKey] = useState("");
-  const [baseUrl, setBaseUrl] = useState(OCEANWAY_API_BASE);
-  const addressEdited = useRef(false);
+  const [key, setKey] = useState(websiteImport?.apiKey ?? "");
+  const [baseUrl, setBaseUrl] = useState(websiteImport?.endpoint ?? OCEANWAY_API_BASE);
+  const addressEdited = useRef(!!websiteImport);
+  const keyBoundToSite = useRef(!!websiteImport);
+  const autoCheckImport = useRef(!!websiteImport);
   const [showKey, setShowKey] = useState(false);
   const [editingKey, setEditingKey] = useState(false);
   const [editingModels, setEditingModels] = useState<Record<string, boolean>>(
@@ -207,6 +214,7 @@ export function OceanwayConfigPanel({
     }
   }
   useEffect(() => {
+    onImportReceived?.();
     void refresh();
     return () => {
       generation.current++;
@@ -214,10 +222,18 @@ export function OceanwayConfigPanel({
   }, [appId]);
 
   useEffect(() => {
+    if (busy === null && apps.length && autoCheckImport.current) {
+      autoCheckImport.current = false;
+      void check();
+    }
+  }, [busy, apps]);
+
+  useEffect(() => {
     if (installer.installed) void refresh();
   }, [installer.installed]);
 
   function changeKey(value: string) {
+    autoCheckImport.current = false;
     generation.current++;
     setKey(value);
     setCatalog(undefined);
@@ -235,6 +251,7 @@ export function OceanwayConfigPanel({
   }
   async function check() {
     const current = ++generation.current;
+    keyBoundToSite.current = true;
     setBusy("check");
     setError("");
     setResult(undefined);
@@ -496,7 +513,7 @@ export function OceanwayConfigPanel({
                 ? result.results.some((item) => item.ok)
                   ? "打开已配好的应用，就可以开始对话。"
                   : "根据下方提示调整后，再试一次。"
-                : "填入 Key，选好应用。对话模型和生图工具一起配好。"}
+                : "填入服务地址和 API Key，连接后选择应用和模型。"}
             </p>
           </div>
           {error && !result && (
@@ -547,6 +564,38 @@ export function OceanwayConfigPanel({
                         void check();
                     }}
                   >
+                    <div className="mb-4">
+                      <label htmlFor="oceanway-base-url" className="text-body font-semibold">
+                        服务地址（Base URL）
+                      </label>
+                      <div className="mt-2 flex gap-2">
+                        <Input
+                          id="oceanway-base-url"
+                          value={baseUrl}
+                          disabled={!!busy}
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder={OCEANWAY_API_BASE}
+                          onChange={(e) => {
+                            addressEdited.current = true;
+                            setBaseUrl(e.target.value);
+                            changeKey(keyBoundToSite.current ? "" : key);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="quiet"
+                          disabled={!!busy || baseUrl === OCEANWAY_API_BASE}
+                          onClick={() => {
+                            addressEdited.current = true;
+                            setBaseUrl(OCEANWAY_API_BASE);
+                            changeKey(keyBoundToSite.current ? "" : key);
+                          }}
+                        >
+                          恢复默认
+                        </Button>
+                      </div>
+                    </div>
                     <label
                       htmlFor="oceanway-key"
                       className="text-body font-semibold"
@@ -557,7 +606,7 @@ export function OceanwayConfigPanel({
                       id="oceanway-key-hint"
                       className="mt-1 text-caption text-fg-3"
                     >
-                      使用下方服务地址对应的 API Key。
+                      使用该站点签发的 API Key。
                     </p>
                     <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                       <div className="relative min-w-0 flex-1">
@@ -607,41 +656,6 @@ export function OceanwayConfigPanel({
                         {busy === "check" ? "正在连接…" : "连接并继续"}
                       </Button>
                     </div>
-                    <div className="mt-4">
-                      <label
-                        htmlFor="oceanway-base-url"
-                        className="text-caption font-medium"
-                      >
-                        服务地址（Base URL）
-                      </label>
-                      <div className="mt-2 flex gap-2">
-                        <Input
-                          id="oceanway-base-url"
-                          value={baseUrl}
-                          disabled={!!busy}
-                          autoComplete="off"
-                          spellCheck={false}
-                          placeholder={OCEANWAY_API_BASE}
-                          onChange={(e) => {
-                            addressEdited.current = true;
-                            setBaseUrl(e.target.value);
-                            changeKey(catalog ? "" : key);
-                          }}
-                        />
-                        <Button
-                          type="button"
-                          variant="quiet"
-                          disabled={!!busy || baseUrl === OCEANWAY_API_BASE}
-                          onClick={() => {
-                            addressEdited.current = true;
-                            setBaseUrl(OCEANWAY_API_BASE);
-                            changeKey(catalog ? "" : key);
-                          }}
-                        >
-                          恢复默认
-                        </Button>
-                      </div>
-                    </div>
                     {catalog && (
                       <Button
                         type="button"
@@ -660,8 +674,8 @@ export function OceanwayConfigPanel({
                 aria-labelledby="oceanway-apps-label"
                 className="space-y-3"
               >
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <div>
+                <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <div className="min-w-0">
                     <h3
                       id="oceanway-apps-label"
                       className="text-body font-semibold"
@@ -678,12 +692,38 @@ export function OceanwayConfigPanel({
                           : "先安装一个应用，再回来完成配置。"}
                     </p>
                   </div>
+                  {catalog && (
+                    <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                      <span id="oceanway-apply-summary" aria-live="polite" className="text-caption text-fg-2">
+                        {!selected.length
+                          ? "请先选择一个应用"
+                          : selected.some((id) => !models[id])
+                            ? "请为所选应用选择模型"
+                            : `已选 ${selected.length} 个应用`}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="solid"
+                        className="h-10 px-5"
+                        aria-describedby="oceanway-apply-summary"
+                        disabled={!canSave}
+                        onClick={() => void save()}
+                      >
+                        {busy === "save" ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <ArrowRight className="h-4 w-4" />
+                        )}
+                        {busy === "save" ? "正在配置…" : "一键配置"}
+                      </Button>
+                    </div>
+                  )}
                   {busy === "load" && (
                     <span role="status" className="text-caption text-fg-3">
                       正在检测应用…
                     </span>
                   )}
-                </div>
+                </header>
                 <div className="space-y-2">
                   {displayed.map((app) => {
                     const checked = selected.includes(app.appId);
@@ -829,9 +869,9 @@ export function OceanwayConfigPanel({
                           <div className="space-y-2 border-t border-border bg-subtle px-4 py-3">
                             {missingModel && (
                               <p className="text-caption text-warning-text">
-                                当前 Key 暂无
-                                {family ? ` ${family} 系列` : "匹配的"}
-                                模型，可选择其他模型或取消勾选。
+                                {!compatible.length
+                                  ? `当前站点没有可确认与 ${app.name} 兼容的文本模型。`
+                                  : `当前 Key 暂无${family ? ` ${family} 系列` : "匹配的"}默认模型，可选择其他文本模型或取消勾选。`}
                               </p>
                             )}
                             <ModelSelection
@@ -979,30 +1019,6 @@ export function OceanwayConfigPanel({
                   <History className="h-3.5 w-3.5" />
                   原有会话继续保留
                 </p>
-                {catalog && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-caption text-fg-3">
-                      {!selected.length
-                        ? "请先选择一个应用"
-                        : selected.some((id) => !models[id])
-                          ? "请为所选应用选择模型"
-                          : `已选 ${selected.length} 个应用`}
-                    </span>
-                    <Button
-                      variant="solid"
-                      className="h-10 px-5"
-                      disabled={!canSave}
-                      onClick={() => void save()}
-                    >
-                      {busy === "save" ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <ArrowRight className="h-4 w-4" />
-                      )}
-                      {busy === "save" ? "正在配置…" : "一键配置"}
-                    </Button>
-                  </div>
-                )}
               </div>
             </>
           ) : (

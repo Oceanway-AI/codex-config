@@ -58,7 +58,11 @@ fn video_enabled(home: &Path) -> bool {
 
 fn advertised_tools() -> Vec<Tool> {
     let enabled = super::app_home().is_ok_and(|home| video_enabled(&home));
-    tools().into_iter().filter(|t| enabled || !is_video_tool(&t.name)).collect()
+    tools_for_site(enabled)
+}
+
+pub(crate) fn tools_for_site(video: bool) -> Vec<Tool> {
+    tools().into_iter().filter(|t| video || !is_video_tool(&t.name)).collect()
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]

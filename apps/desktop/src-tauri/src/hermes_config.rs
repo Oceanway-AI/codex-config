@@ -345,6 +345,17 @@ fn replace_yaml_section(
     } else {
         // Section not found — append at end
         let mut result = raw.to_string();
+        // An empty flow mapping is already a complete document, not a block
+        // we can append to. Replace just the braces, retaining its comments.
+        if raw.contains("{}") && serde_yaml::from_str::<serde_yaml::Value>(raw)
+            .is_ok_and(|v| v.as_mapping().is_some_and(|m| m.is_empty()))
+        {
+            result = raw.split_inclusive('\n').map(|line| {
+                if line.split('#').next().is_some_and(|code| code.trim() == "{}") {
+                    line.replacen("{}", "", 1)
+                } else { line.to_owned() }
+            }).collect();
+        }
         if !result.is_empty() && !result.ends_with('\n') {
             result.push('\n');
         }
@@ -444,6 +455,11 @@ fn write_yaml_section_to_config_locked(
 
     if new_raw == raw {
         return Ok(HermesWriteOutcome::default());
+    }
+    let updated = serde_yaml::from_str::<serde_yaml::Value>(&deduplicate_top_level_keys(&new_raw))
+        .map_err(|_| AppError::Config("Cannot safely update this Hermes YAML document; original file preserved".into()))?;
+    if updated.get(section_key) != Some(value) {
+        return Err(AppError::Config("Hermes YAML section did not round-trip; original file preserved".into()));
     }
 
     let backup_path = if !raw.is_empty() {
@@ -1683,6 +1699,36 @@ model:
         assert!(result.contains("model:"));
         assert!(result.contains("gpt-4"));
         assert!(result.ends_with('\n'));
+    }
+
+    #[test]
+    #[serial]
+    fn empty_flow_config_accepts_provider_and_mcp_without_creating_a_second_document() {
+        with_test_home(|| {
+            let path = get_hermes_config_path();
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, "# keep this {} comment\n{} # keep this too\n").unwrap();
+            for key in ["custom_providers", "model", "mcp_servers"] {
+                write_yaml_section_to_config(key, &serde_yaml::Value::Mapping(Default::default())).unwrap();
+            }
+            let raw = fs::read_to_string(path).unwrap();
+            assert!(raw.contains("# keep this {} comment") && raw.contains("# keep this too"));
+            let parsed: serde_yaml::Mapping = serde_yaml::from_str(&raw).unwrap();
+            assert_eq!(parsed.len(), 3);
+        });
+    }
+
+    #[test]
+    #[serial]
+    fn unsupported_flow_document_is_preserved_if_a_section_cannot_be_appended() {
+        with_test_home(|| {
+            let path = get_hermes_config_path();
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let original = "{user_setting: keep}\n";
+            fs::write(&path, original).unwrap();
+            assert!(write_yaml_section_to_config("model", &serde_yaml::Value::Mapping(Default::default())).is_err());
+            assert_eq!(fs::read_to_string(path).unwrap(), original);
+        });
     }
 
     // ---- Provider CRUD via mock config ----

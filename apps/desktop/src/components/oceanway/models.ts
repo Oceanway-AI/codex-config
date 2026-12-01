@@ -2,6 +2,7 @@ import type { OceanwayModel } from "@/lib/api/oceanway";
 
 export function conversationProtocol(appId: string, defaultModel = ""): string {
   if (appId === "codex") return "openai-responses";
+  if (appId === "gemini") return "gemini";
   if (appId.startsWith("claude")) return "anthropic-messages";
   if (appId === "hermes") {
     const family = defaultModel.split("/").pop() ?? defaultModel;
@@ -40,32 +41,14 @@ export function compatibleConversationModels(
   );
 }
 
-// Capability metadata is not consistently supplied by /models. Conservative
-// classification keeps media/embedding models out of conversation selectors.
 export function isImageModel(id: string): boolean {
   return /(?:gpt-image|dall-e|imagen|flux|stable-diffusion|nano-banana|(?:^|[-_/])image(?:[-_/]|$))|gemini.*image/i.test(
     id,
   );
 }
-export function isVideoModel(id: string): boolean {
-  return /(?:seedance|sora|veo|kling|(?:^|[-_/])video(?:[-_/]|$))/i.test(id);
-}
 export function conversationModels(models: OceanwayModel[]): string[] {
-  return [
-    ...new Set(
-      models
-        .filter((m) => !m.modelType || m.modelType === "text")
-        .map((m) => m.id),
-    ),
-  ]
-    .filter(
-      (id) =>
-        !isImageModel(id) &&
-        !isVideoModel(id) &&
-        !/embedding|rerank|whisper|tts|transcri|moderation|sora|video|audio|realtime/i.test(
-          id,
-        ),
-    )
+  // The native catalog resolves output modality before it reaches any picker.
+  return [...new Set(models.filter((m) => m.modelType === "text").map((m) => m.id))]
     .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
 }
 export function imageModels(models: OceanwayModel[]): string[] {

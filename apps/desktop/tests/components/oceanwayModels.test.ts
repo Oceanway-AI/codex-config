@@ -22,7 +22,7 @@ describe("Oceanway model modalities", () => {
         supportedProtocols: ["openai-chat", "openai-responses"],
       },
       { id: "unpublished", supportedProtocols: [] },
-    ];
+    ].map((model) => ({ ...model, modelType: "text" }));
     expect(compatibleConversationModels("codex", catalog)).toEqual(
       expect.arrayContaining([
         "gpt-6.1-sol",
@@ -52,10 +52,7 @@ describe("Oceanway model modalities", () => {
     );
   });
   it("keeps the media models returned by Oceanway out of conversation choices", () => {
-    const models = [
-      "gpt-6.1-sol",
-      "claude-opus-5-5",
-      "deepseek-v4-pro",
+    const pictures = [
       "gpt-image-2",
       "gpt-image-2.5-sunburst",
       "gpt-image-2.5-flare",
@@ -65,11 +62,12 @@ describe("Oceanway model modalities", () => {
       "gemini-nano-banana-2.1",
       "grok-imagine-image",
       "grok-imagine-image-2.0",
-      "seedance-2.0",
-      "seedance-2.0-fast",
-      "seedance-2.0-mini",
-      "seedance-2.5",
-    ].map((id) => ({ id }));
+    ];
+    const models = [
+      ...["gpt-6.1-sol", "claude-opus-5-5", "deepseek-v4-pro"].map(id => ({ id, modelType: "text" })),
+      ...pictures.map(id => ({ id, modelType: "image" })),
+      ...["seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "seedance-2.5"].map(id => ({ id, modelType: "video" })),
+    ];
     expect(imageModels(models)).toHaveLength(9);
     expect(imageModels(models)).not.toContain("seedance-2.0");
     expect(conversationModels(models)).toHaveLength(3);
@@ -79,6 +77,20 @@ describe("Oceanway model modalities", () => {
     expect(familyModels("claude", conversationModels(models))).toEqual([
       "claude-opus-5-5",
     ]);
+  });
+  it("never offers a media or unclassified entry as a conversation choice or default", () => {
+    const media = [
+      { id: "wan-3.0-ch03", modelType: "video", supportedProtocols: ["openai-chat"] },
+      { id: "gpt-alias", modelType: "image", supportedProtocols: ["openai-responses"] },
+      { id: "unknown-alias" },
+    ];
+    const catalog = [...media, { id: "qwen3.8-max", modelType: "text" }];
+    for (const app of ["hermes", "codex", "claude", "claude-desktop", "kimi", "dsh", "gemini"]) {
+      expect(compatibleConversationModels(app, catalog, "wan-3.0-ch03")).toEqual(["qwen3.8-max"]);
+      expect(recommendedModel(app, compatibleConversationModels(app, media))).toBe("");
+    }
+    expect(recommendedModel("hermes", compatibleConversationModels("hermes", catalog))).toBe("qwen3.8-max");
+    expect(imageModels(catalog)).toEqual(["gpt-alias"]);
   });
   it("defaults DeepSeek and Kimi to their own families", () => {
     const models = [

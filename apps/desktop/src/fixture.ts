@@ -33,10 +33,21 @@ let configuredApps: string[] = [];
 let savedImageModel: string | null = null;
 let savedVideo = false;
 const servers: McpServersMap = {};
+let showImport = query.get("import") === "1";
 localStorage.setItem("oceanway-last-view", query.get("media") === "1" ? "mcp" : "connection");
 localStorage.setItem("i18nextLng", "zh");
 mockWindows("main");
 mockIPC(async (command, args: any) => {
+  if (command === "peek_pending_deeplink") return showImport ? {
+    id: 1, link: {kind: "import", request: {version: "v1", resource: "provider",
+      endpoint: "https://gateway.example/v1", apiKey: "fixture-key"}},
+  } : null;
+  if (command === "ack_pending_deeplink") { showImport = false; return; }
+  if (command === "oceanway_mcp_details") return {
+    endpoint: configured ? savedBaseUrl : null,
+    tools: ["generate_images","get_image_job","cancel_image_job","retry_image_job","get_image_models",
+      ...(savedVideo ? ["get_video_models","generate_video","get_video_job"] : [])],
+  };
   if (command === "oceanway_get_connection")
     return {
       configured,

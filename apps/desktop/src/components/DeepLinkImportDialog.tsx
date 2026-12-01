@@ -16,6 +16,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import type { WebsiteConnection } from "@/lib/api/oceanway";
 import { toast } from "@/lib/toast";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -83,7 +85,9 @@ function initialActivation(request: DeepLinkImportRequest): boolean {
   return request.enabled === true;
 }
 
-export function DeepLinkImportDialog() {
+export function DeepLinkImportDialog({ onWebsiteImport }: {
+  onWebsiteImport?: (request: WebsiteConnection) => boolean;
+} = {}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [request, setRequest] = useState<DeepLinkImportRequest | null>(null);
@@ -100,7 +104,7 @@ export function DeepLinkImportDialog() {
   const linkIconTaskRef = useRef<Promise<string | undefined>>();
   useEffect(() => {
     setLinkIcon(undefined);
-    const url = request?.resource === "provider" ? request.iconUrl : undefined;
+    const url = !onWebsiteImport && request?.resource === "provider" ? request.iconUrl : undefined;
     if (!url) {
       linkIconTaskRef.current = undefined;
       return;
@@ -153,7 +157,7 @@ export function DeepLinkImportDialog() {
     const showPending = async (pending: PendingDeepLink): Promise<boolean> => {
       if (pending.kind === "error") {
         if (disposed) return false;
-        console.error("Deep link error:", pending);
+        if (!onWebsiteImport) console.error("Deep link error:", pending.error);
         toast.error(tRef.current("deeplink.parseError"), {
           description: pending.error,
         });
@@ -163,7 +167,7 @@ export function DeepLinkImportDialog() {
       const incoming = pending.request;
       let next = incoming;
       // If config is present, merge it to get the complete configuration
-      if (incoming.config) {
+      if (!onWebsiteImport && incoming.config) {
         try {
           next = await deeplinkApi.mergeDeeplinkConfig(incoming);
         } catch (error) {
@@ -378,6 +382,8 @@ export function DeepLinkImportDialog() {
 
   const handleCancel = () => {
     setIsOpen(false);
+    setRequest(null);
+    shownRequestRef.current = null;
   };
 
   // Mask API key for display (show first 4 chars + ***)
@@ -468,6 +474,19 @@ export function DeepLinkImportDialog() {
     }
   };
 
+  if (onWebsiteImport) {
+    if (!isOpen || request?.resource !== "provider" || !request.endpoint || !request.apiKey) return null;
+    const { endpoint, apiKey } = request;
+    return <ConfirmDialog
+      isOpen variant="info" title="导入网站配置？"
+      message={`服务地址：${endpoint}\nAPI Key：••••••••\n确认后会向此站点读取这把 Key 的全部可用模型。选好应用和模型，点击「一键配置」才会写入。`}
+      confirmText="导入并查看模型" cancelText="取消"
+      onCancel={handleCancel}
+      onConfirm={() => {
+        if (onWebsiteImport({ endpoint, apiKey })) handleCancel();
+      }}
+    />;
+  }
   return (
     <Dialog open={isOpen && !!request} onOpenChange={setIsOpen}>
       <DialogContent className="sm:max-w-[500px]" zIndex="top">

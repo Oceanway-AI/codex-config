@@ -244,9 +244,9 @@ async fn fetch_models(key: &str, base: &str) -> Result<Vec<Model>, String> {
         .await
         .map_err(|_| "Oceanway 返回的模型列表无效")?;
     let mut models = parse_models(&payload)?;
-    if base != API_BASE { return Ok(models); }
+    let Some(origin) = capability_origin(base) else { return Ok(models); };
     let offering: Value = client
-        .get(format!("{ORIGIN}/api/platform/v1/public/offering"))
+        .get(format!("{origin}/api/platform/v1/public/offering"))
         .send().await
         .and_then(reqwest::Response::error_for_status)
         .map_err(|_| "暂时无法读取模型兼容信息，请重试")?
@@ -255,23 +255,32 @@ async fn fetch_models(key: &str, base: &str) -> Result<Vec<Model>, String> {
     Ok(models)
 }
 
+fn capability_origin(base: &str) -> Option<&'static str> {
+    match base {
+        API_BASE => Some(ORIGIN),
+        "https://test.oceanway.tech/v1" => Some("https://test.oceanway.tech"),
+        _ => None,
+    }
+}
+
 fn attach_model_protocols(models: &mut [Model], offering: &Value) -> Result<(), String> {
     let rows = offering.pointer("/data/models").and_then(Value::as_array)
         .ok_or("模型兼容信息缺少 models")?;
     for model in models {
         // The authenticated catalog determines entitlement. Public metadata only
         // describes how those already-authorized models can be invoked.
-        model.supported_protocols = Some(rows.iter()
-            .find(|row| row["model_name"].as_str() == Some(&model.id))
-            .and_then(|row| row["supported_protocols"].as_array())
-            .map(|values| values.iter().filter_map(Value::as_str).map(str::to_owned).collect())
-            .unwrap_or_default());
-        model.model_type = rows.iter().find(|row| row["model_name"].as_str() == Some(&model.id))
-            .and_then(|row| row["model_type"].as_str()).map(str::to_owned);
-        if model.model_type.as_deref() == Some("video") && !rows.iter().any(|row|
-            row["model_name"] == model.id && row["invocation_status"] == "available") {
+        let Some(row) = rows.iter().find(|row| row["model_name"].as_str() == Some(&model.id)) else {
             model.supported_protocols = Some(vec![]);
+            continue;
+        };
+        let caps = catalog_model(&model.id, row);
+        // An authenticated media entry must not be promoted to chat by the public listing.
+        if !matches!(caps.model_type.as_deref(), Some("text"))
+            || matches!(model.model_type.as_deref(), None | Some("text")) {
+            model.model_type = caps.model_type;
         }
+        model.supported_protocols = Some(if model.model_type.as_deref() == Some("video")
+            && row["invocation_status"] != "available" { vec![] } else { caps.supported_protocols.unwrap_or_default() });
     }
     Ok(())
 }
@@ -296,6 +305,40 @@ fn conversation_protocol(app: &str, default_model: &str) -> &'static str {
     }
 }
 
+fn catalog_model(id: &str, row: &Value) -> Model {
+    let caps = row.get("supportedProtocols").or_else(|| row.get("supported_protocols"))
+        .and_then(Value::as_array);
+    let endpoints = row.get("supported_endpoint_types").and_then(Value::as_array);
+    let protocols: Option<Vec<String>> = caps.map(|values|
+        values.iter().filter_map(Value::as_str).map(str::to_owned).collect()
+    ).or_else(|| endpoints.map(|values| values.iter().filter_map(Value::as_str).map(|kind| match kind {
+        "openai" => "openai-chat", "openai-response" => "openai-responses",
+        "anthropic" => "anthropic-messages", other => other,
+    }.to_owned()).collect()));
+    let hints: Vec<_> = caps.into_iter().chain(endpoints).flatten().filter_map(Value::as_str).collect();
+    let name = id.to_ascii_lowercase();
+    let declared = row.get("modelType").or_else(|| row.get("model_type")).and_then(Value::as_str);
+    let kind = if declared.is_some_and(|k| k != "text") {
+        declared
+    } else if hints.iter().any(|p| p.contains("video")) || name.contains("video") ||
+        ["seedance", "veo", "kling", "sora", "wan-", "minimax-h3", "gemini-omni-1.2-flash"]
+            .iter().any(|s| name.rsplit('/').next().unwrap_or(&name).starts_with(s)) {
+        Some("video")
+    } else if hints.iter().any(|p| matches!(*p, "openai-images" | "image-generation"))
+        || crate::oceanway_images::image_model_id(id) {
+        Some("image")
+    } else if ["embedding","rerank","whisper","tts","transcri","moderation","audio","realtime"].iter()
+        .any(|s| name.contains(s) || hints.iter().any(|p| p.contains(s))) {
+        Some("other")
+    } else if declared == Some("text") || include_str!("resources/known_text_models.txt").lines().any(|known| known == id) {
+        Some("text")
+    } else {
+        // A generic HTTP transport does not establish an unknown alias's output modality.
+        None
+    };
+    Model { id: id.into(), supported_protocols: protocols, model_type: kind.map(str::to_owned) }
+}
+
 fn parse_models(payload: &Value) -> Result<Vec<Model>, String> {
     let data = payload
         .get("data")
@@ -308,11 +351,7 @@ fn parse_models(payload: &Value) -> Result<Vec<Model>, String> {
             !id.trim().is_empty() && id.len() <= 256 && !id.chars().any(char::is_control)
         }) {
             if seen.insert(id.to_owned()) {
-                models.push(Model { id: id.to_owned(),
-                    supported_protocols: item.get("supportedProtocols").or_else(|| item.get("supported_protocols"))
-                        .and_then(Value::as_array).map(|rows|rows.iter().filter_map(Value::as_str).map(str::to_owned).collect()),
-                    model_type: item.get("modelType").or_else(|| item.get("model_type")).and_then(Value::as_str).map(str::to_owned)
-                        .or_else(||crate::oceanway_images::catalog_image_model(item).then(||"image".into())) });
+                models.push(catalog_model(id, item));
             }
         }
     }
@@ -321,6 +360,19 @@ fn parse_models(payload: &Value) -> Result<Vec<Model>, String> {
         return Err("当前 Key 没有可用模型".into());
     }
     Ok(models)
+}
+
+#[tauri::command]
+pub fn oceanway_mcp_details() -> Result<Value, String> {
+    let home = crate::config::get_app_config_dir();
+    let saved = if home.join("image-provider.json").try_exists().map_err(|_| "无法读取站点配置")? {
+        Some(crate::oceanway_images::read_provider_summary(&home)?)
+    } else { None };
+    let tools = crate::oceanway_images::mcp_stdio::tools_for_site(saved.as_ref().is_some_and(|s|s.video_enabled));
+    Ok(json!({
+        "endpoint":saved.map(|s|s.endpoint),
+        "tools":tools.iter().map(|t|t.name.as_ref()).collect::<Vec<&str>>()
+    }))
 }
 
 #[tauri::command]
@@ -381,7 +433,7 @@ pub async fn oceanway_detect_apps() -> Result<Vec<DetectedApp>, String> {
         let id=(*id).to_owned(); let name=(*name).to_owned(); let versions=versions.clone();
         tauri::async_runtime::spawn_blocking(move || {
             let probe = if id=="claude" {
-                Ok(versions.as_array().is_some_and(|rows|rows.iter().any(|row|row["name"]=="claude" && row["version"].is_string())))
+                Ok(versions.as_array().is_some_and(|rows|rows.iter().any(|row|row["name"]==id && row["version"].is_string())))
             } else if id=="codex" { Ok(crate::codex_desktop_detection::is_installed()) }
             else {crate::agent_desktops::find(&id).map(|path|path.is_some())};
             let installed=probe.as_ref().copied().unwrap_or(false);
@@ -775,13 +827,13 @@ fn validate_selection(request: &ApplyRequest, models: &[Model]) -> Result<(), St
             return Err("默认模型必须在已选模型中".into());
         }
         for model in selection.selected_models() {
-            if !allowed.contains(model.as_str()) {
-                return Err(format!("当前 Key 无权使用模型 {model}"));
+            let row = models.iter().find(|row| row.id == model)
+                .ok_or_else(|| format!("当前 Key 无权使用模型 {model}"))?;
+            if row.model_type.as_deref() != Some("text") {
+                return Err(format!("{model} 不是已确认的文本模型，不能设为对话模型。图片和视频请通过 MCP 使用。"));
             }
             let protocol = conversation_protocol(&selection.app_id, &selection.model);
-            if models.iter().find(|row| row.id == model)
-                .and_then(|row| row.supported_protocols.as_ref())
-                .is_some_and(|protocols| !protocols.iter().any(|value| value == protocol)) {
+            if row.supported_protocols.as_ref().is_some_and(|protocols| !protocols.iter().any(|value| value == protocol)) {
                 return Err(format!("模型 {model} 不支持此应用的当前连接方式，请重新选择兼容模型"));
             }
         }
@@ -1326,6 +1378,64 @@ mod tests {
     }
 
     #[test]
+    fn oceanway_only_identified_text_can_be_saved_as_a_default_or_a_secondary_model() {
+        let models = parse_models(&json!({"data":[
+            {"id":"writer","model_type":"text","supported_endpoint_types":["openai","openai-response","anthropic","gemini"]},
+            {"id":"wan-3.0-ch03","supported_endpoint_types":["openai"]},
+            {"id":"untyped"},{"id":"gemini-alias","supported_endpoint_types":["gemini","openai"]},
+            {"id":"image-alias","supported_endpoint_types":["openai","image-generation"]},
+            {"id":"video-alias","model_type":"video","supported_protocols":["openai-chat"]},
+            {"id":"unmarked-clip","supported_endpoint_types":["openai","openai-video"]},
+            {"id":"gpt-image-2","model_type":"text"},
+            {"id":"ranker","supported_endpoint_types":["openai","jina-rerank"]}
+        ]})).unwrap();
+        assert_eq!(models.iter().filter(|r| r.model_type.as_deref() == Some("text")).count(), 1);
+        for app in APPS.iter().map(|(id,_)| *id) {
+            let mut req: ApplyRequest = serde_json::from_value(json!({"apiKey":"test","apps":[{"appId":app,"model":"writer"}]})).unwrap();
+            assert!(validate_selection(&req, &models).is_ok());
+            for row in models.iter().filter(|r| r.id != "writer") {
+                for (default, selected) in [(row.id.as_str(), vec![]), ("writer", vec!["writer".into(),row.id.clone()])] {
+                    req.apps[0].model = default.into();
+                    req.apps[0].models = selected;
+                    assert!(validate_selection(&req,&models).unwrap_err().contains("文本模型"), "{app} {}", row.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn oceanway_test_catalog_enriches_only_key_entitled_models_and_not_video_consent() {
+        let test = "https://test.oceanway.tech/v1";
+        assert_eq!(capability_origin(test), Some("https://test.oceanway.tech"));
+        for base in ["https://test.oceanway.tech.example/v1", "https://example.com/v1", "https://test.oceanway.tech/custom/v1"] {
+            assert_eq!(capability_origin(base), None);
+        }
+        let mut models = parse_models(&json!({"data":[{"id":"writer"},{"id":"clip"},{"id":"photo"},{"id":"unknown"}]})).unwrap();
+        attach_model_protocols(&mut models, &json!({"data":{"models":[
+            {"model_name":"writer","model_type":"text","supported_protocols":["openai-chat"]},
+            {"model_name":"clip","model_type":"video","invocation_status":"available","supported_protocols":["openai-video"]},
+            {"model_name":"photo","model_type":"image","supported_protocols":["gemini"]},
+            {"model_name":"not-entitled","model_type":"text","supported_protocols":["openai-chat"]}
+        ]}})).unwrap();
+        let text: Vec<_> = models.iter().filter(|r| r.model_type.as_deref()==Some("text")).map(|r|r.id.as_str()).collect();
+        assert_eq!(text, ["writer"]);
+        assert_eq!(models.len(),4);
+        assert!(!supports_official_video(test, &models));
+    }
+
+    #[test]
+    fn oceanway_id_only_gateways_recognize_exact_text_ids_but_never_override_media_metadata() {
+        for (row, expected) in [
+            (json!({"id":"gpt-5"}), Some("text")),
+            (json!({"id":"gpt-5-drawing-alias","supported_endpoint_types":["openai"]}), None),
+            (json!({"id":"gpt-5","supported_endpoint_types":["image-generation","openai"]}), Some("image")),
+            (json!({"id":"qwen3.8-max","model_type":"video"}), Some("video")),
+        ] {
+            assert_eq!(catalog_model(row["id"].as_str().unwrap(), &row).model_type.as_deref(), expected);
+        }
+    }
+
+    #[test]
     fn oceanway_model_selection_roundtrips_every_agent_and_checks_every_model() {
         for (id, _) in APPS {
             let selection = AppSelection { app_id:(*id).into(),model:"claude-sonnet-fixture-b".into(),
@@ -1340,7 +1450,7 @@ mod tests {
         }
         let mut request: ApplyRequest = serde_json::from_value(json!({"apiKey":"fixture", "apps":[{
             "appId":"codex","model":"gpt-a","models":["gpt-a","not-permitted"]}]})).unwrap();
-        let allowed = vec![Model{id:"gpt-a".into(),supported_protocols:None,model_type:None}];
+        let allowed = vec![Model{id:"gpt-a".into(),supported_protocols:None,model_type:Some("text".into())}];
         assert!(validate_selection(&request,&allowed).unwrap_err().contains("not-permitted"));
         request.apps[0].models=vec!["gpt-a".into()];
         assert!(validate_selection(&request,&allowed).is_ok());

@@ -1,5 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 
+export interface WebsiteConnection {
+  endpoint: string;
+  apiKey: string;
+}
+
 export interface ConnectionSummary {
   videoEnabled?: boolean;
   configured: boolean;
@@ -60,6 +65,7 @@ export interface LaunchResult {
 }
 
 export const oceanwayApi = {
+  mcpDetails: () => invoke<{ endpoint: string | null; tools: string[] }>("oceanway_mcp_details"),
   connection: () => invoke<ConnectionSummary>("oceanway_get_connection"),
   checkKey: (apiKey: string, baseUrl: string) =>
     invoke<ModelCatalog>("oceanway_check_key", { apiKey, baseUrl }),

@@ -16,6 +16,7 @@
         "label": "main",
         "title": "Oceanway Config",
         "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
         "trafficLightPosition": {
           "x": 14,
           "y": 16
@@ -65,7 +66,8 @@
     "deep-link": {
       "desktop": {
         "schemes": [
-          "oceanway-config"
+          "oceanway-config",
+          "oceanway"
         ]
       }
     }
