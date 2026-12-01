@@ -49,6 +49,13 @@ import {
 import { DisclosureButton, V7ConfirmDialog, V7Dialog } from "./formBits";
 import { summaryOf, transportOf } from "./mcpDraft";
 import { useVisibleAppIds } from "./useVisibleAppIds";
+import { MediaToolDetails } from "@/components/oceanway/MediaToolDetails";
+
+function serverLabel(id: string, server: McpServer): string {
+  if (id === "oceanway_images" && server.tags?.includes("oceanway-managed") &&
+      server.name === "Oceanway 图片") return "Oceanway MCP";
+  return server.name?.trim() || id;
+}
 
 function getMcpSearchText(id: string, server: McpServer): string {
   const spec = server.server ?? {};
@@ -56,6 +63,7 @@ function getMcpSearchText(id: string, server: McpServer): string {
     id,
     server.id,
     server.name,
+    serverLabel(id, server),
     server.description,
     ...(Array.isArray(server.tags) ? server.tags : []),
     spec.type,
@@ -118,6 +126,7 @@ const failKey = (id: string, app: McpAppId) => `${id}\u0000${app}`;
 
 interface UnifiedMcpPanelProps {
   onInteractionBlockedChange?: (blocked: boolean) => void;
+  onConfigureOceanway?: () => void;
 }
 
 interface ImportReport {
@@ -132,6 +141,7 @@ interface ImportReport {
  */
 const UnifiedMcpPanel: React.FC<UnifiedMcpPanelProps> = ({
   onInteractionBlockedChange,
+  onConfigureOceanway,
 }) => {
   const { t } = useTranslation();
   const appIds = useVisibleAppIds(MCP_APP_IDS);
@@ -586,6 +596,8 @@ const UnifiedMcpPanel: React.FC<UnifiedMcpPanelProps> = ({
 
   const hasServers = serverEntries.length > 0;
   const showList = !isLoading && !isError && hasServers;
+  const showOceanwaySetup =
+    onConfigureOceanway && !isLoading && !isError && !serversMap?.oceanway_images;
 
   return (
     <>
@@ -714,6 +726,19 @@ const UnifiedMcpPanel: React.FC<UnifiedMcpPanelProps> = ({
         </NoticeSlot>
 
         <div className="flex min-h-0 flex-1 flex-col px-6 pb-5">
+          {showOceanwaySetup && (
+            <section aria-label="Oceanway MCP" className="flex flex-wrap items-center gap-3 border-b border-border py-4">
+              <Server aria-hidden="true" className="size-5 text-fg-2" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-body font-semibold">Oceanway MCP</h2>
+                <p className="text-caption text-fg-3">未配置到应用</p>
+                <MediaToolDetails registered={false} apps={[]} />
+              </div>
+              <Button variant="neutral" size="compact" disabled={controlsDisabled} onClick={onConfigureOceanway}>
+                配置连接
+              </Button>
+            </section>
+          )}
           {isLoading ? (
             <div className="py-12 text-center text-body text-fg-2">
               {t("mcp.loading")}
@@ -737,7 +762,7 @@ const UnifiedMcpPanel: React.FC<UnifiedMcpPanelProps> = ({
                 {t("common.retry")}
               </Button>
             </div>
-          ) : !hasServers ? (
+          ) : !hasServers && showOceanwaySetup ? null : !hasServers ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-10 pb-12 text-center">
               <h2 className="m-0 text-section">{t("mcpPage.emptyTitle")}</h2>
               <div className="flex items-center gap-0.5">
@@ -850,18 +875,15 @@ const UnifiedMcpPanel: React.FC<UnifiedMcpPanelProps> = ({
                             server.homepage ||
                             mcpPresets.find((item) => item.id === id)?.docs,
                         );
-                        const displayName = server.name?.trim() || id;
+                        const displayName = serverLabel(id, server);
                         const hasCustomName = Boolean(
                           server.name?.trim() && server.name.trim() !== id,
                         );
                         return (
-                          <li
-                            key={id}
+                          <li key={id} className={cn(index > 0 && "border-t border-border")}>
+                          <div
                             onClick={() => openEdit(id)}
-                            className={cn(
-                              "flex h-14 cursor-pointer items-center pe-2 ps-4 transition-colors duration-150 hover:bg-subtle",
-                              index > 0 && "border-t border-border",
-                            )}
+                            className="flex h-14 cursor-pointer items-center pe-2 ps-4 transition-colors duration-150 hover:bg-subtle"
                           >
                             <div className="flex min-w-0 flex-1 flex-col pe-3">
                               <div className="flex min-w-0 items-center gap-1.5">
@@ -1034,6 +1056,13 @@ const UnifiedMcpPanel: React.FC<UnifiedMcpPanelProps> = ({
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </div>
+                          </div>
+                          {onConfigureOceanway && id === "oceanway_images" && server.tags?.includes("oceanway-managed") && (
+                            <div className="px-4 pb-3">
+                              <MediaToolDetails registered apps={Object.entries(server.apps)
+                                .filter(([,on]) => on).map(([app]) => APP_DISPLAY_NAME[app as keyof typeof APP_DISPLAY_NAME] ?? app)} />
+                            </div>
+                          )}
                           </li>
                         );
                       })}

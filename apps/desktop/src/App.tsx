@@ -107,6 +107,7 @@ import PromptPanel from "@/components/prompts/PromptPanel";
 import { PROMPT_APP_IDS } from "@/lib/query/prompts";
 import UnifiedSkillsPanel from "@/components/skills/UnifiedSkillsPanel";
 import { DeepLinkImportDialog } from "@/components/DeepLinkImportDialog";
+import type { WebsiteConnection } from "@/lib/api/oceanway";
 import { FirstRunNoticeDialog } from "@/components/FirstRunNoticeDialog";
 import { WhatsNewNotice } from "@/components/WhatsNewDialog";
 import { Badge } from "@/components/ui/badge";
@@ -172,6 +173,8 @@ function App() {
   const [activeApp, setActiveApp] = useState<AppId>(getInitialApp);
   const sharedFeatureApp = sharedFeatureAppOf(activeApp);
   const [currentView, setCurrentView] = useState<View>(readStoredView);
+  const [importRevision, setImportRevision] = useState(0);
+  const importDraft = useRef<WebsiteConnection>();
   const [settingsSection, setSettingsSection] =
     useState<SettingsSection>("general");
   const [appConfigScrollTarget, setAppConfigScrollTarget] = useState<AppId>();
@@ -1677,7 +1680,8 @@ function App() {
   const renderGlobalPage = () => {
     switch (currentView) {
       case "connection":
-        return <OceanwayConfigPanel />;
+        return <OceanwayConfigPanel key={importRevision} websiteImport={importDraft.current}
+          onImportReceived={() => { importDraft.current = undefined; }} />;
       case "usage":
         if (OCEANWAY_EDITION) return <OceanwayConfigPanel />;
         return (
@@ -1722,7 +1726,10 @@ function App() {
         );
       case "mcp":
         return (
-          <UnifiedMcpPanel onInteractionBlockedChange={setMcpManagementBusy} />
+          <UnifiedMcpPanel
+            onInteractionBlockedChange={setMcpManagementBusy}
+            onConfigureOceanway={OCEANWAY_EDITION ? () => openPage("connection") : undefined}
+          />
         );
       case "skills":
       case "skillsDiscovery":
@@ -1848,6 +1855,20 @@ function App() {
         </main>
       </div>
 
+      {OCEANWAY_EDITION && <DeepLinkImportDialog onWebsiteImport={(request) => {
+        if (managementBusyRef.current) {
+          toast.error("请等待当前操作完成后再导入。");
+          return false;
+        }
+        const enter = () => {
+          closeProviderPanels();
+          importDraft.current = request;
+          setImportRevision(r => r + 1);
+          setCurrentView("connection");
+        };
+        if (!confirmLeave(enter)) enter();
+        return true;
+      }} />}
       {!OCEANWAY_EDITION && (
         <AddProviderDialog
           open={isAddOpen}

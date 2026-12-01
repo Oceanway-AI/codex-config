@@ -153,7 +153,7 @@ describe("Oceanway application with real edition and MSW", () => {
       }),
     );
     await mountApp();
-    const key = await screen.findByLabelText("Oceanway API Key");
+    const key = await screen.findByLabelText("API Key");
     const nav = within(document.querySelector("nav")!);
     expect(
       nav.queryByRole("button", { name: "更多应用", hidden: true }),
@@ -206,10 +206,10 @@ describe("Oceanway application with real edition and MSW", () => {
       }),
     );
     await mountApp();
-    await screen.findByLabelText("Oceanway API Key");
+    await screen.findByLabelText("API Key");
     await openApp("Hermes");
     expect(
-      await screen.findByLabelText("Oceanway API Key"),
+      await screen.findByLabelText("API Key"),
     ).toBeInTheDocument();
     const tabs = within(
       await screen.findByRole("tablist", { name: "Hermes", hidden: true }),
@@ -249,7 +249,7 @@ describe("Oceanway application with real edition and MSW", () => {
 
   it("shows the six real installation entries and hides removed products", async () => {
     await mountApp();
-    await screen.findByLabelText("Oceanway API Key");
+    await screen.findByLabelText("API Key");
     const nav = within(document.querySelector("nav")!);
     fireEvent.click(
       nav.getByRole("button", { name: "nav.apps", hidden: true }),

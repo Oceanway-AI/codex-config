@@ -50,7 +50,7 @@ const models = [
   "gemini-2.5-pro",
   "gpt-image-1",
   "text-embedding-3-large",
-].map((id) => ({ id }));
+].map((id) => ({ id, modelType: id === "gpt-image-1" ? "image" : id.startsWith("text-embedding") ? "embedding" : "text" }));
 const detectedApps = (): DetectedApp[] =>
   ["codex", "claude"].map((appId) => ({
     appId,
@@ -71,7 +71,7 @@ function mount(appId?: AppId, onOpenApps?: () => void) {
   );
 }
 async function connect(user: ReturnType<typeof userEvent.setup>) {
-  const input = screen.getByLabelText("Oceanway API Key", {
+  const input = screen.getByLabelText("API Key", {
     selector: "input",
   });
   await waitFor(() => expect(input).toBeEnabled());
@@ -130,6 +130,47 @@ beforeEach(() => {
 });
 
 describe("Oceanway guided configuration", () => {
+  it("uses the manual multi-app workflow after confirmed site import; writes nothing until Apply", async () => {
+    const user = userEvent.setup();
+    const endpoint = "https://desk.example/v1";
+    vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
+      baseUrl: endpoint, checkedAt: "2026-12-01", models, videoAvailable: false,
+    });
+    const site = { endpoint, apiKey: "fixture-import-key" };
+    render(<QueryClientProvider client={new QueryClient()}>
+      <OceanwayConfigPanel websiteImport={site} />
+    </QueryClientProvider>);
+    const save = await screen.findByRole("button", { name: "一键配置" });
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(oceanwayApi.checkKey).toHaveBeenCalledTimes(1);
+    expect(oceanwayApi.checkKey).toHaveBeenCalledWith(site.apiKey, endpoint);
+    expect(oceanwayApi.apply).not.toHaveBeenCalled();
+    await user.click(save);
+    const request = vi.mocked(oceanwayApi.apply).mock.calls[0][0];
+    expect(request.apps).toEqual([
+      { appId: "codex", model: "gpt-5", models: ["gpt-5-mini", "gpt-5"] },
+      { appId: "claude", model: "claude-sonnet-4-5", models: ["claude-sonnet-4-5"] },
+    ]);
+    expect(request.baseUrl).toBe(endpoint);
+    expect(request.imageModel).toBe("gpt-image-1");
+    expect(request.enableVideo).toBeUndefined();
+  });
+  it("enables Oceanway video only by explicit choice and independently of the image model", async () => {
+    const user=userEvent.setup();
+    vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
+      baseUrl:"https://console.oceanway.tech/v1",checkedAt:"fixture",videoAvailable:true,
+      models:[{id:"gpt-fixture",modelType:"text"}],
+    });
+    mount("codex");
+    await connect(user);
+    const video=screen.getByRole("checkbox",{name:/启用视频生成/});
+    expect(video).not.toBeChecked();
+    await user.click(video);
+    await user.click(screen.getByRole("button",{name:"一键配置"}));
+    const request=vi.mocked(oceanwayApi.apply).mock.calls[0][0];
+    expect(request.enableVideo).toBe(true);
+    expect(request.imageModel).toBeUndefined();
+  });
   it("defaults to Console and uses the edited service address for checking and saving", async () => {
     const user = userEvent.setup();
     const page = mount("codex");
@@ -141,14 +182,18 @@ describe("Oceanway guided configuration", () => {
     const edited = screen.getByLabelText("服务地址（Base URL）");
     await user.clear(edited);
     await user.type(edited, "https://example.com:8443/custom/v1/");
+    expect(screen.getByRole("button", { name: "连接并继续" })).toBeDisabled();
+    await user.type(screen.getByLabelText("API Key"), "fixture-key");
     expect(screen.queryByRole("button", { name: "一键配置" })).toBeNull();
     vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
       models,
       baseUrl: "https://example.com:8443/custom/v1",
+      videoAvailable: true,
       checkedAt: "2026-11-03",
     });
     await user.click(screen.getByRole("button", { name: "连接并继续" }));
     expect(await screen.findByText("服务已连接")).toBeVisible();
+    expect(screen.queryByRole("checkbox",{name:/启用视频生成/})).toBeNull();
     expect(oceanwayApi.checkKey).toHaveBeenLastCalledWith(
       "fixture-key",
       "https://example.com:8443/custom/v1/",
@@ -231,7 +276,7 @@ describe("Oceanway guided configuration", () => {
           supportedProtocols: ["openai-chat", "openai-responses"],
         },
         { id: "claude-sonnet-5-5", supportedProtocols: ["anthropic-messages"] },
-      ],
+      ].map((model) => ({ ...model, modelType: "text" })),
       baseUrl: "https://console.oceanway.tech/v1",
       checkedAt: "2026-11-03",
     });
@@ -257,7 +302,7 @@ describe("Oceanway guided configuration", () => {
   });
   it("saves multiple selected models and changes the default when its model is removed", async () => {
     vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
-      models: [...models, { id: "gpt-5-nano" }, { id: "gpt-image-2" }],
+      models: [...models, { id: "gpt-5-nano", modelType: "text" }, { id: "gpt-image-2", modelType: "image" }],
       baseUrl: "https://console.oceanway.tech/v1",
       checkedAt: "2026-11-03",
     });
@@ -320,6 +365,35 @@ describe("Oceanway guided configuration", () => {
     ).not.toBeChecked();
   });
 
+  it("replaces a saved Hermes video default with text, keeping the image in MCP", async () => {
+    vi.mocked(oceanwayApi.detectApps).mockResolvedValueOnce([
+      { ...detectedApps()[0], appId: "hermes", name: "Hermes" },
+    ]);
+    const baseUrl = "https://console.oceanway.tech/v1";
+    vi.mocked(oceanwayApi.connection).mockResolvedValueOnce({
+      configured: true, keyPreview: "已保存", baseUrl, configuredApps: ["hermes"],
+      defaultImageModel: "photo", appModels: { hermes: { model: "wan-3.0-ch03", models: ["wan-3.0-ch03", "photo"] } },
+    });
+    vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
+      baseUrl, checkedAt: "2026-12-01", models: [
+        { id: "wan-3.0-ch03", modelType: "video" },
+        { id: "photo", modelType: "image" },
+        { id: "qwen3.8-max", modelType: "text", supportedProtocols: ["openai-chat"] },
+      ],
+    });
+    const user = userEvent.setup();
+    mount("hermes");
+    await screen.findByPlaceholderText("Key 已保存，可直接连接");
+    await user.click(screen.getByRole("button", { name: "连接并继续" }));
+    const picker = await expandModel(user, "Hermes");
+    expect(within(picker).getAllByRole("option").map(o => o.textContent)).toEqual(["qwen3.8-max"]);
+    await user.click(screen.getByRole("button", { name: "一键配置" }));
+    expect(oceanwayApi.apply).toHaveBeenCalledWith(expect.objectContaining({
+      apps: [{ appId: "hermes", model: "qwen3.8-max", models: ["qwen3.8-max"] }],
+      imageModel: "photo",
+    }));
+  });
+
   it("offers installation management instead of an unusable Key form for an unadapted app", async () => {
     const openApps = vi.fn();
     const user = userEvent.setup();
@@ -329,7 +403,7 @@ describe("Oceanway guided configuration", () => {
         name: "Kimi Code Desktop 尚未开放 Oceanway 接入",
       }),
     ).toBeVisible();
-    expect(screen.queryByLabelText("Oceanway API Key")).toBeNull();
+    expect(screen.queryByLabelText("API Key")).toBeNull();
     expect(screen.queryByRole("button", { name: "重新检测" })).toBeNull();
     expect(screen.queryByRole("button", { name: "连接并继续" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "管理应用安装" }));
@@ -484,7 +558,7 @@ describe("Oceanway guided configuration", () => {
     await user.click(screen.getByRole("button", { name: "返回调整" }));
     await user.click(screen.getByRole("button", { name: "更换 Key 或地址" }));
     expect(
-      screen.getByLabelText("Oceanway API Key", { selector: "input" }),
+      screen.getByLabelText("API Key", { selector: "input" }),
     ).toHaveValue("");
     expect(Object.values(localStorage)).not.toContain("fixture-key");
   });
@@ -495,7 +569,7 @@ describe("Oceanway guided configuration", () => {
     await connect(user);
     await user.click(screen.getByRole("button", { name: "更换 Key 或地址" }));
     await user.type(
-      screen.getByLabelText("Oceanway API Key", { selector: "input" }),
+      screen.getByLabelText("API Key", { selector: "input" }),
       "-changed",
     );
     expect(screen.queryByRole("button", { name: "一键配置" })).toBeNull();
@@ -719,7 +793,7 @@ describe("Oceanway guided configuration", () => {
       name: "下载安装 Codex",
     });
     await user.type(
-      screen.getByLabelText("Oceanway API Key", { selector: "input" }),
+      screen.getByLabelText("API Key", { selector: "input" }),
       "kept-fixture-key",
     );
     await user.click(install);
@@ -737,7 +811,7 @@ describe("Oceanway guided configuration", () => {
       ).toBeChecked(),
     );
     expect(
-      screen.getByLabelText("Oceanway API Key", { selector: "input" }),
+      screen.getByLabelText("API Key", { selector: "input" }),
     ).toHaveValue("kept-fixture-key");
     expect(screen.queryByRole("button", { name: "下载安装 Codex" })).toBeNull();
   });

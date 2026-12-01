@@ -11,6 +11,7 @@
       <key>CFBundleURLSchemes</key>
       <array>
         <string>oceanway-config</string>
+        <string>oceanway</string>
       </array>
     </dict>
   </array>

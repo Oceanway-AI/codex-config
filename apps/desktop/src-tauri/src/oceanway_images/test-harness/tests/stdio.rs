@@ -2,6 +2,35 @@ use oceanway_image_service_tests::oceanway_images::mcp_stdio;
 use std::path::Path;
 
 #[tokio::test]
+async fn live_server_drops_video_on_site_change_even_if_the_client_cached_the_tools() {
+    use oceanway_image_service_tests::oceanway_images::{configure_media_at, API_BASE};
+    use rmcp::{model::CallToolRequestParams, transport::TokioChildProcess, ServiceExt};
+    let home = std::env::temp_dir().join(format!("oceanway-active-site-{}",std::process::id()));
+    std::fs::create_dir(&home).unwrap();
+    configure_media_at(&home, API_BASE, "fixture-key", None, &[], false).unwrap();
+    let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_oceanway-image-mcp-fixture"));
+    cmd.arg("--image-mcp-stdio").env("OCEANWAY_CONFIG_HOME", &home)
+        .env_remove("OCEANWAY_MCP_CHECK_ONLY").kill_on_drop(true);
+    let mut client = ().serve(TokioChildProcess::new(cmd).unwrap()).await.unwrap();
+    assert_eq!(client.list_all_tools().await.unwrap().len(),5);
+    configure_media_at(&home, API_BASE, "fixture-key", None, &[], true).unwrap();
+    let names:Vec<_> = client.list_all_tools().await.unwrap().into_iter().map(|t|t.name).collect();
+    assert_eq!(names.len(),8);
+    for name in ["generate_images","get_video_models","generate_video","get_video_job"] {
+        assert!(names.iter().any(|n|n==name));
+    }
+    let foreign = "https://console.oceanway.tech.example/v1";
+    assert!(configure_media_at(&home, foreign, "fixture-other", None, &[], true).is_err());
+    configure_media_at(&home, foreign, "fixture-other", None, &[], false).unwrap();
+    assert_eq!(client.list_all_tools().await.unwrap().len(),5);
+    let result=client.call_tool(CallToolRequestParams::new("generate_video")).await.unwrap();
+    assert_eq!(result.is_error,Some(true));
+    assert!(!home.join("video-jobs").exists());
+    client.close().await.unwrap();
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[tokio::test]
 async fn image_model_discovery_requires_configuration_instead_of_returning_a_fake_catalog() {
     use rmcp::{model::CallToolRequestParams, transport::TokioChildProcess, ServiceExt};
     use std::time::Duration;

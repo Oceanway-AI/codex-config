@@ -68,6 +68,26 @@ const Wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 
 describe("DeepLinkImportDialog", () => {
+  it("only hands off the destination and key after confirmation, ignoring legacy selections", async () => {
+    const accept = vi.fn(() => true);
+    const site = { endpoint: "https://desk.example/v1", apiKey: "fixture-import-key" };
+    const user = userEvent.setup();
+    render(<DeepLinkImportDialog onWebsiteImport={accept} />, { wrapper: Wrapper });
+    const deliver = (extra: object) => act(() =>
+      deliverDeepLink({ version: "v1", resource: "provider", ...site, ...extra }));
+    deliver({});
+    await screen.findByText(/https:\/\/desk\.example\/v1/);
+    expect(screen.queryByText(/fixture-import-key/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(accept).not.toHaveBeenCalled();
+    deliver({ app: "gemini", model: "hidden-hint", enabled: true });
+    const confirm = await screen.findByRole("button", { name: "导入并查看模型" });
+    expect(screen.queryByText(/hidden-hint/)).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await user.click(confirm);
+    expect(accept).toHaveBeenCalledTimes(1);
+    expect(accept).toHaveBeenCalledWith(site);
+  });
   it.each([
     { app: "opencode", enabled: true, fails: false, refreshes: true },
     { app: "opencode", enabled: false, fails: false, refreshes: true },

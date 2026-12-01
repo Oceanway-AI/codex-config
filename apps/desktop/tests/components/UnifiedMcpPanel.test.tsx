@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import UnifiedMcpPanel from "@/components/mcp/UnifiedMcpPanel";
+import { oceanwayApi } from "@/lib/api/oceanway";
 import { settingsApi } from "@/lib/api";
 import type { McpApps, McpServer, McpServerSpec } from "@/types";
 
@@ -192,6 +193,57 @@ describe("UnifiedMcpPanel", () => {
     renderPanel();
     expect(screen.getByText("mcpPage.emptyTitle")).toBeInTheDocument();
     expect(screen.queryByText("mcpPage.noMatch")).not.toBeInTheDocument();
+  });
+
+  it("offers the built-in Oceanway connector before installation without enabling any app", async () => {
+    const configure = vi.fn();
+    const details = vi.spyOn(oceanwayApi, "mcpDetails").mockResolvedValue({
+      endpoint: null, tools: ["get_image_models", "generate_images", "get_image_job", "retry_image_job", "cancel_image_job"],
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UnifiedMcpPanel onConfigureOceanway={configure} />
+      </QueryClientProvider>,
+    );
+    const builtin = within(screen.getByRole("region", { name: "Oceanway MCP" }));
+    expect(builtin.getByText(/未配置/)).toBeVisible();
+    await userEvent.click(await builtin.findByText("工具清单（5）"));
+    expect(builtin.getByText("generate_images")).toBeVisible();
+    expect(builtin.queryByText("generate_video")).toBeNull();
+    expect(screen.queryByText("mcpPage.emptyTitle")).not.toBeInTheDocument();
+    await userEvent.click(builtin.getByRole("button", { name: "配置连接" }));
+    expect(configure).toHaveBeenCalledOnce();
+    expect(mocks.toggle).not.toHaveBeenCalled();
+    details.mockRestore();
+  });
+
+  it("shows one managed entry with the saved site, enabled apps and the actual video toolset", async () => {
+    const details = vi.spyOn(oceanwayApi, "mcpDetails").mockResolvedValue({
+      endpoint: "https://console.oceanway.tech/v1",
+      tools: ["get_image_models", "generate_images", "get_image_job", "retry_image_job", "cancel_image_job",
+        "get_video_models", "generate_video", "get_video_job"],
+    });
+    mocks.serversMap = { oceanway_images: makeServer("oceanway_images", {
+      name: "Oceanway 图片", tags: ["oceanway-managed"], apps: { codex: true },
+    }) };
+    render(<QueryClientProvider client={new QueryClient()}>
+      <UnifiedMcpPanel onConfigureOceanway={vi.fn()} />
+    </QueryClientProvider>);
+    const row = within(screen.getByRole("listitem"));
+    expect(await row.findByText("https://console.oceanway.tech/v1")).toBeVisible();
+    expect(row.getByText("已启用应用").nextElementSibling).toHaveTextContent("Codex");
+    await userEvent.click(row.getByText("工具清单（8）"));
+    expect(row.getByText("generate_video")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "配置连接" })).toBeNull();
+    details.mockRestore();
+  });
+  it("displays an existing managed image server once, under its current name", () => {
+    mocks.serversMap = { oceanway_images: makeServer("oceanway_images", {
+      name: "Oceanway 图片", tags: ["oceanway-managed"], apps: { codex: true },
+    }) };
+    renderPanel();
+    expect(screen.getByText("Oceanway MCP")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "配置连接" })).not.toBeInTheDocument();
   });
 
   it("shows the load error instead of the empty state", () => {

@@ -10,7 +10,7 @@
 
 [Oceanway Config 项目文档](https://docs.oceanway.site/docs/03_项目/codex-config) 维护现行需求 DEV-X-07-001 与功能规格 DEV-X-07-002。追溯本重建分支的原始功能、[图片 MCP 设计](docs/PROJECT_REQUIREMENTS.md#image-mcp)及验收材料，见[重建需求基线](docs/PROJECT_REQUIREMENTS.md)。
 
-当前版本提供文本模型接入和图片 MCP，支持多模型选择、批量生图及历史保留。构建流程、验证结果与后续维护见 [开发交接](docs/DEVELOPMENT_HANDOFF.md)。
+本分支一次配置一个站点。自定义 New API 使用原有图片 MCP；Oceanway 官方站点可用同一 MCP 生成图片，也可为有相应权限的 Key 启用视频生成。无需另行配对。已发布安装包以对应 Release 为准。构建流程见 [开发交接](docs/DEVELOPMENT_HANDOFF.md)。
 
 ## 开发
 
