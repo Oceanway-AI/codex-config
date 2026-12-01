@@ -1,7 +1,8 @@
 name: Verify in-app agent package download
 on:
-  push:
-    branches: [codex/oceanway-config-rebuild]
+  pull_request:
+    branches: [main]
+    types: [opened, reopened]
     paths:
       - apps/desktop/src-tauri/src/oceanway_install.rs
       - apps/desktop/src-tauri/src/agent_desktops.rs

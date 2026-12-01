@@ -19,7 +19,7 @@ pnpm --dir apps/desktop install --frozen-lockfile
 pnpm dev
 ```
 
-本地原生开发需要 Rust 与对应平台的 Tauri 编译环境。推送和 PR 只运行三平台检查。需要桌面安装包时，手动运行 [Build Oceanway Config](https://github.com/Oceanway-AI/codex-config/actions/workflows/build.yml)，在该次运行的 Artifacts 下载安装包。
+本地原生开发需要 Rust 与对应平台的 Tauri 编译环境。新建或重新打开目标为 `main` 的 PR 时，[Build Oceanway Config](https://github.com/Oceanway-AI/codex-config/actions/workflows/build.yml) 校验并打包 Windows 和两种 macOS 安装包，可在该次运行的 Artifacts 下载。直接推送或向已有 PR 追加提交都不会触发打包。
 
 ```powershell
 pnpm typecheck
