@@ -24,7 +24,7 @@ pub(crate) fn run_post_import_sync(app_state: &AppState) -> Result<(), AppError>
     match app_state.db.get_log_config() {
         Ok(log_config) => log::set_max_level(log_config.to_level_filter()),
         Err(error) => {
-            log::set_max_level(log::LevelFilter::Info);
+            log::set_max_level(crate::proxy::types::LogConfig::default().to_level_filter());
             failures.push(format!("runtime log level: {error}"));
         }
     }

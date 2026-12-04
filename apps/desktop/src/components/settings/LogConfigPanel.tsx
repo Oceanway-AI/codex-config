@@ -19,7 +19,7 @@ export function LogConfigPanel() {
   const { t } = useTranslation();
   const [config, setConfig] = useState<LogConfig>({
     enabled: true,
-    level: "info",
+    level: "trace",
   });
   const [isLoading, setIsLoading] = useState(true);
 

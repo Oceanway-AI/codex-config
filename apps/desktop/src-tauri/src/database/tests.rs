@@ -1553,3 +1553,25 @@ fn migration_v24_to_v25_preserves_existing_mcp_settings() {
     Database::apply_schema_migrations_on_conn(&conn).unwrap();
     assert!(conn.query_row("SELECT enabled_claude_desktop FROM mcp_servers", [], |r| r.get::<_, bool>(0)).unwrap());
 }
+
+#[test]
+fn test_log_config_defaults_and_saved_preferences() {
+    let db = Database::memory().expect("create memory db");
+    let config = db.get_log_config().expect("load missing log config");
+    assert!(config.enabled);
+    assert_eq!(config.to_level_filter(), log::LevelFilter::Trace);
+
+    db.set_setting("log_config", r#"{"enabled":false}"#)
+        .expect("save legacy config without a level");
+    let config = db.get_log_config().expect("load legacy log config");
+    assert_eq!(config.level, "trace");
+    assert_eq!(config.to_level_filter(), log::LevelFilter::Off);
+
+    let saved = crate::proxy::types::LogConfig {
+        enabled: true,
+        level: "info".to_string(),
+    };
+    db.set_log_config(&saved).expect("save explicit preference");
+    let config = db.get_log_config().expect("reload explicit preference");
+    assert_eq!(config.to_level_filter(), log::LevelFilter::Info);
+}
