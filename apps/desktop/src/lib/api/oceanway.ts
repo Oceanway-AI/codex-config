@@ -22,6 +22,7 @@ export interface OceanwayModel {
   modelType?: string;
 }
 export interface ModelCatalog {
+  canLoadCapabilities?: boolean;
   compatibilityWarning?: string;
   videoAvailable?: boolean;
   baseUrl: string;
@@ -71,8 +72,8 @@ export interface LaunchResult {
 export const oceanwayApi = {
   mcpDetails: () => invoke<{ endpoint: string | null; tools: string[] }>("oceanway_mcp_details"),
   connection: () => invoke<ConnectionSummary>("oceanway_get_connection"),
-  checkKey: (apiKey: string, baseUrl: string) =>
-    invoke<ModelCatalog>("oceanway_check_key", { apiKey, baseUrl }),
+  checkKey: (apiKey: string, baseUrl: string, includeCapabilities = false) =>
+    invoke<ModelCatalog>("oceanway_check_key", { apiKey, baseUrl, includeCapabilities }),
   detectApps: () => invoke<DetectedApp[]>("oceanway_detect_apps"),
   apply: (request: ApplyRequest) =>
     invoke<ApplyResult>("oceanway_apply_config", { request }),

@@ -40,16 +40,43 @@ pub struct Model {
     #[serde(default, rename = "modelType", skip_serializing_if = "Option::is_none")]
     pub model_type: Option<String>,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelCatalog {
     video_available: bool,
+    can_load_capabilities: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     compatibility_warning: Option<String>,
     base_url: String,
     models: Vec<Model>,
     checked_at: String,
 }
+
+struct CheckedCatalog {
+    key_digest: [u8; 32],
+    catalog: ModelCatalog,
+    checked: std::time::Instant,
+}
+
+impl CheckedCatalog {
+    fn new(key: &str, catalog: ModelCatalog) -> Self {
+        Self {
+            key_digest: Sha256::digest(key).into(),
+            catalog,
+            checked: std::time::Instant::now(),
+        }
+    }
+
+    fn for_connection(&self, key: &str, base: &str) -> Option<ModelCatalog> {
+        (self.checked.elapsed() < Duration::from_secs(300)
+            && self.catalog.base_url == base
+            && self.key_digest == <[u8; 32]>::from(Sha256::digest(key)))
+            .then(|| self.catalog.clone())
+    }
+}
+
+// The picker and Apply use the same native snapshot. A new connection replaces it.
+static CHECKED_CATALOG: std::sync::Mutex<Option<CheckedCatalog>> = std::sync::Mutex::new(None);
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DetectedApp {
@@ -230,6 +257,7 @@ fn resolve_key(input: &str, base: &str) -> Result<String, String> {
 }
 
 const OFFERING_PATH: &str = "/api/platform/v1/public/offering";
+const OFFERING_TIMEOUT: Duration = Duration::from_secs(12);
 
 async fn catalog_json(request: reqwest::RequestBuilder, stage: &str, limit: usize) -> Result<Value, String> {
     let describe_network = |e: reqwest::Error| {
@@ -249,12 +277,26 @@ async fn catalog_json(request: reqwest::RequestBuilder, stage: &str, limit: usiz
         };
         return Err(format!("{stage}：HTTP {}，{hint}", status.as_u16()));
     }
+    let gzip = response.headers().get(reqwest::header::CONTENT_ENCODING)
+        .is_some_and(|encoding| encoding.as_bytes().eq_ignore_ascii_case(b"gzip"));
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(describe_network)? {
         if chunk.len() > limit - body.len() {
             return Err(format!("{stage}：响应超过 {} MiB", limit / (1024 * 1024)));
         }
         body.extend_from_slice(&chunk);
+    }
+    if gzip {
+        use std::io::Read;
+        let mut json = Vec::new();
+        flate2::read::MultiGzDecoder::new(body.as_slice())
+            .take(limit as u64 + 1)
+            .read_to_end(&mut json)
+            .map_err(|_| format!("{stage}：gzip 响应不完整或无效"))?;
+        if json.len() > limit {
+            return Err(format!("{stage}：解压后的响应超过 {} MiB", limit / (1024 * 1024)));
+        }
+        body = json;
     }
     serde_json::from_slice(&body).map_err(|error| {
         let detail = if body.iter().all(u8::is_ascii_whitespace) { "响应为空" }
@@ -265,13 +307,14 @@ async fn catalog_json(request: reqwest::RequestBuilder, stage: &str, limit: usiz
     })
 }
 
-async fn fetch_models(key: &str, base: &str) -> Result<ModelCatalog, String> {
+async fn fetch_models(key: &str, base: &str, include_capabilities: bool) -> Result<ModelCatalog, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(25))
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|_| "读取授权模型列表：无法初始化网络连接")?;
-    discover_catalog(&client, key, base, capability_origin(base)).await
+    let origin = if include_capabilities { capability_origin(base) } else { None };
+    discover_catalog(&client, key, base, origin).await
 }
 
 async fn discover_catalog(client: &reqwest::Client, key: &str, base: &str, origin: Option<&str>) -> Result<ModelCatalog, String> {
@@ -281,12 +324,16 @@ async fn discover_catalog(client: &reqwest::Client, key: &str, base: &str, origi
     let mut warning = None;
     if let Some(origin) = origin {
         let stage = format!("读取模型兼容信息（GET {OFFERING_PATH}）");
-        let offering = catalog_json(client.get(format!("{origin}{OFFERING_PATH}")), &stage, 32 << 20).await;
+        let request = client.get(format!("{origin}{OFFERING_PATH}"))
+            .header(reqwest::header::ACCEPT_ENCODING, "gzip");
+        let offering = tokio::time::timeout(OFFERING_TIMEOUT, catalog_json(request, &stage, 32 << 20))
+            .await.unwrap_or_else(|_| Err(format!("{stage}：等待超过 {} 秒，已使用当前 Key 的模型列表。可继续选择文本模型", OFFERING_TIMEOUT.as_secs())));
         warning = offering.and_then(|payload| attach_model_protocols(&mut models, &payload)
             .map_err(|e| format!("{stage}：{e}"))).err();
     }
     Ok(ModelCatalog {
-        video_available: warning.is_none() && supports_official_video(base, &models),
+        video_available: origin.is_some() && warning.is_none() && supports_official_video(base, &models),
+        can_load_capabilities: capability_origin(base).is_some() && origin.is_none(),
         compatibility_warning: warning,
         base_url: base.to_owned(),
         models,
@@ -475,10 +522,13 @@ pub async fn oceanway_get_connection(
 }
 
 #[tauri::command]
-pub async fn oceanway_check_key(api_key: String, base_url: Option<String>) -> Result<ModelCatalog, String> {
+pub async fn oceanway_check_key(api_key: String, base_url: Option<String>, include_capabilities: Option<bool>) -> Result<ModelCatalog, String> {
     let base = resolve_base(base_url.as_deref()).map_err(|e| format!("检查服务地址：{e}"))?;
     let key = resolve_key(&api_key, &base).map_err(|e| format!("读取 API Key：{e}"))?;
-    fetch_models(&key, &base).await
+    let catalog = fetch_models(&key, &base, include_capabilities.unwrap_or(false)).await?;
+    *CHECKED_CATALOG.lock().map_err(|_| "无法保存本次模型列表")? =
+        Some(CheckedCatalog::new(&key, catalog.clone()));
+    Ok(catalog)
 }
 
 #[tauri::command]
@@ -1036,7 +1086,12 @@ pub async fn oceanway_apply_config(
     let _guard = APPLY_LOCK.lock().await;
     let base = resolve_base(request.base_url.as_deref()).map_err(|e| format!("检查服务地址：{e}"))?;
     let key = resolve_key(&request.api_key, &base).map_err(|e| format!("读取 API Key：{e}"))?;
-    let catalog = fetch_models(&key, &base).await?;
+    let snapshot = CHECKED_CATALOG.lock().map_err(|_| "无法读取本次模型列表")?
+        .as_ref().and_then(|last| last.for_connection(&key, &base));
+    let catalog = match snapshot {
+        Some(catalog) => catalog,
+        None => fetch_models(&key, &base, request.enable_video).await?,
+    };
     let models = catalog.models;
     validate_selection(&request, &models).map_err(|e| format!("保存前校验模型：{e}"))?;
     let chat_models = request.apps.iter().find(|app| app.app_id == "codex")
@@ -1394,9 +1449,30 @@ mod tests {
         let mut key = String::new();
         std::io::stdin().read_line(&mut key).unwrap();
         assert!(!key.trim().is_empty());
-        let catalog = oceanway_check_key(key, Some(format!("{ORIGIN}/"))).await.unwrap();
+        let catalog = oceanway_check_key(key, Some(format!("{ORIGIN}/")), Some(true)).await.unwrap();
         assert_eq!(catalog.base_url, API_BASE);
         println!("PICKER_CATALOG={}", serde_json::to_string(&catalog).unwrap());
+    }
+
+    #[tokio::test]
+    async fn oceanway_text_setup_skips_offering_and_only_reuses_its_own_catalog() {
+        use axum::{routing::get, Json, Router};
+        let server = Router::new().route("/v1/models", get(|| async {
+            Json(json!({"data":[{"id":"gpt-6.2-sol"}]}))
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        let task = tokio::spawn(async move { axum::serve(listener, server).await.unwrap() });
+        let catalog = discover_catalog(&reqwest::Client::new(), "fixture", &base, None).await.unwrap();
+        assert!(catalog.compatibility_warning.is_none());
+        assert_eq!(catalog.models[0].model_type.as_deref(), Some("text"));
+        let mut snapshot = CheckedCatalog::new("fixture", catalog);
+        assert!(snapshot.for_connection("fixture", &base).is_some());
+        assert!(snapshot.for_connection("other-key", &base).is_none());
+        assert!(snapshot.for_connection("fixture", API_BASE).is_none());
+        snapshot.checked -= Duration::from_secs(301);
+        assert!(snapshot.for_connection("fixture", &base).is_none());
+        task.abort();
     }
 
     #[tokio::test]
@@ -1414,11 +1490,22 @@ mod tests {
                 assert!(headers.get("authorization").is_none());
                 "<html>upstream private body</html>"
             }))
-            .route("/schema/api/platform/v1/public/offering", get(|| async { Json(json!({"data":{}})) }));
+            .route("/schema/api/platform/v1/public/offering", get(|| async { Json(json!({"data":{}})) }))
+            .route("/gzip/api/platform/v1/public/offering", get(|headers: HeaderMap| async move {
+                use std::io::Write;
+                assert_eq!(headers["accept-encoding"], "gzip");
+                assert!(!headers.contains_key("authorization"));
+                let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                gzip.write_all(br#"{"data":{"models":[{"model_name":"gpt-6.2-sol","model_type":"text","supported_protocols":["openai-responses"]}]}}"#).unwrap();
+                ([("content-encoding", "gzip")], gzip.finish().unwrap())
+            }));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let root = format!("http://{}", listener.local_addr().unwrap());
         let task = tokio::spawn(async move { axum::serve(listener, server).await.unwrap() });
         let client = reqwest::Client::new();
+        let enriched = discover_catalog(&client, "fixture-key", &format!("{root}/v1"), Some(&format!("{root}/gzip"))).await.unwrap();
+        assert!(enriched.compatibility_warning.is_none());
+        assert_eq!(enriched.models[0].supported_protocols.as_deref().unwrap(), ["openai-responses"]);
         for (prefix, cause) in [("html","网页"), ("schema","data.models"), ("missing","HTTP 404")] {
             let result = discover_catalog(&client, "fixture-key", &format!("{root}/v1"), Some(&format!("{root}/{prefix}"))).await.unwrap();
             let warning = result.compatibility_warning.unwrap();
@@ -1476,7 +1563,7 @@ mod tests {
                 {"id":"gpt-custom"}]}).to_string();
             write!(stream,"HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
         });
-        let result = oceanway_check_key("custom-model-test-key".into(), Some(base.clone())).await.unwrap();
+        let result = oceanway_check_key("custom-model-test-key".into(), Some(base.clone()), None).await.unwrap();
         worker.join().unwrap();
         assert_eq!(result.base_url, base.trim_end_matches('/'));
         assert_eq!(result.models.len(), 3);

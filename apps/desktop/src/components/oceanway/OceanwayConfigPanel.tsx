@@ -254,7 +254,7 @@ export function OceanwayConfigPanel({
     setError("");
     setLaunchMessage("");
   }
-  async function check() {
+  async function check(includeCapabilities = false) {
     const current = ++generation.current;
     keyBoundToSite.current = true;
     setBusy("check");
@@ -262,7 +262,10 @@ export function OceanwayConfigPanel({
     setResult(undefined);
     setLaunchMessage("");
     try {
-      const data = await oceanwayApi.checkKey(key.trim(), baseUrl.trim());
+      const loadDetails = includeCapabilities || (canReuseKey && !key.trim() && connection?.videoEnabled);
+      const data = loadDetails
+        ? await oceanwayApi.checkKey(key.trim(), baseUrl.trim(), true)
+        : await oceanwayApi.checkKey(key.trim(), baseUrl.trim());
       if (current !== generation.current) return;
       setCatalog(data);
       setBaseUrl(data.baseUrl);
@@ -679,7 +682,7 @@ export function OceanwayConfigPanel({
                   <div role="status" className="mt-3 flex flex-wrap items-center gap-2 text-caption text-warning-text">
                     <span>{catalog.compatibilityWarning}</span>
                     <Button type="button" variant="quiet" size="compact" disabled={!!busy}
-                      onClick={() => void check()}>重新读取模型目录</Button>
+                      onClick={() => void check(true)}>重新读取模型目录</Button>
                   </div>
                 )}
               </section>
@@ -981,9 +984,13 @@ export function OceanwayConfigPanel({
                           onCheckedChange={(value) => setEnableVideo(value === true)} />
                         为使用此站点 MCP 的应用启用视频生成（按实际调用计费）
                       </label>
+                    ) : catalog?.canLoadCapabilities ? (
+                      <Button type="button" variant="quiet" size="compact" disabled={!!busy}
+                        onClick={() => void check(true)}>获取完整模型能力</Button>
                     ) : (
                       <p className="mt-1 text-caption text-fg-3">
                         {!catalog ? "视频：仅 Oceanway 官方站点支持，连接后检查 Key 权限。"
+                          : catalog.compatibilityWarning ? "视频能力暂未确认。"
                           : catalog.baseUrl === OCEANWAY_API_BASE ? "视频：当前 Key 没有可用的视频模型。"
                           : "此 New API 站点使用原有图片 MCP，不启用视频。"}
                       </p>
