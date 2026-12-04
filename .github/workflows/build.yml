@@ -26,7 +26,7 @@ jobs:
   build:
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.platform == 'macos-intel' && 120 || 60 }}
     defaults:
       run:
         working-directory: apps/desktop
