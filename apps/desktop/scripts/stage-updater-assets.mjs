@@ -22,7 +22,11 @@ const candidates = readdirSync(directory).filter((name) =>
 if (candidates.length !== 1)
   throw new Error(`Expected one ${extension} in ${directory}`);
 const source = join(directory, candidates[0]);
-const output = `dist/updater/Oceanway-Config-${platform}${extension}`;
+const filename =
+  platform === "windows-x64"
+    ? "Oceanway-Config-Windows-x64-setup.exe"
+    : `Oceanway-Config-${platform}${extension}`;
+const output = `dist/updater/${filename}`;
 mkdirSync("dist/updater", { recursive: true });
 copyFileSync(source, output);
 copyFileSync(`${source}.sig`, `${output}.sig`);

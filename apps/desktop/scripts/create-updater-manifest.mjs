@@ -12,7 +12,7 @@ export function createManifest(directory, version, notes, pubDate) {
   if (!Number.isFinite(Date.parse(pubDate)))
     throw new Error("Invalid publication date");
   const artifacts = {
-    "windows-x86_64": "Oceanway-Config-windows-x64.exe",
+    "windows-x86_64": "Oceanway-Config-Windows-x64-setup.exe",
     "darwin-aarch64": "Oceanway-Config-macos-arm64.app.tar.gz",
     "darwin-x86_64": "Oceanway-Config-macos-intel.app.tar.gz",
   };

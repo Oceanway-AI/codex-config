@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createManifest } from "./create-updater-manifest.mjs";
 
 const names = [
-  "Oceanway-Config-windows-x64.exe",
+  "Oceanway-Config-Windows-x64-setup.exe",
   "Oceanway-Config-macos-arm64.app.tar.gz",
   "Oceanway-Config-macos-intel.app.tar.gz",
 ];
