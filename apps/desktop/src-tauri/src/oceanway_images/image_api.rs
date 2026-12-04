@@ -1748,6 +1748,29 @@ fn load_references_in_home(paths: &[String], home: &Path) -> Result<Vec<Referenc
     load_references(paths)
 }
 
+pub(super) fn read_video_reference(
+    path: &Path, workspace: &Path, home: &Path, limit: usize,
+) -> Result<(Vec<u8>, &'static str, u32, u32), String> {
+    let resolved = fs::canonicalize(path).map_err(|_| "Local reference image is unavailable.")?;
+    if !resolved.starts_with(workspace) || resolved.starts_with(home) {
+        return Err("Choose an original image inside the video workspace, outside Oceanway configuration.".into());
+    }
+    validate_reference_path(path, Some(home))?;
+    let file = File::open(&resolved).map_err(|_| "Local reference image cannot be opened.")?;
+    let meta = file.metadata().map_err(|_| "Local reference metadata is unavailable.")?;
+    if !meta.is_file() || meta.len() > limit as u64 {
+        return Err("Local video reference exceeds the file or total byte limit.".into());
+    }
+    let bytes = bounded_read(file, limit)?;
+    let (mime, width, height) = video_reference_info(&bytes)?;
+    Ok((bytes, mime, width, height))
+}
+
+pub(super) fn video_reference_info(bytes: &[u8]) -> Result<(&'static str, u32, u32), String> {
+    let (image, format) = decode_image(bytes)?;
+    Ok((format_info(format).0, image.width(), image.height()))
+}
+
 fn validate_reference_path(path: &Path, home: Option<&Path>) -> Result<(), String> {
     let metadata =
         fs::symlink_metadata(path).map_err(|_| "Reference original is unavailable.".to_string())?;

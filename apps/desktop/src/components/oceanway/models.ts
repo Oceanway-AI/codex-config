@@ -1,4 +1,6 @@
-import type { OceanwayModel } from "@/lib/api/oceanway";
+import type { CodexProtocol, OceanwayModel } from "@/lib/api/oceanway";
+
+const GPT_FAMILY = /(?:^|\/)gpt(?:-|$)/i;
 
 export function conversationProtocol(appId: string, defaultModel = ""): string {
   if (appId === "codex") return "openai-responses";
@@ -16,7 +18,24 @@ export function compatibleConversationModels(
   appId: string,
   models: OceanwayModel[],
   defaultModel = "",
+  manualProtocol?: CodexProtocol,
 ): string[] {
+  if (appId === "codex") {
+    if (manualProtocol) return conversationModels(models);
+    return conversationModels(
+      models.filter(({ supportedProtocols }) =>
+        supportedProtocols === undefined ||
+        supportedProtocols.some((p) => p === "openai-chat" || p === "openai-responses"),
+      ),
+    );
+  }
+  if (appId === "claude-desktop") {
+    // The desktop host rejects the entire direct profile if one route ID is invalid.
+    models = models.filter(({ id }) =>
+      /^(?:anthropic\/)?claude-(?:sonnet|opus|haiku|fable)-.+$/i.test(id.trim()) &&
+      !id.toLowerCase().includes("[1m]"),
+    );
+  }
   if (!defaultModel) {
     defaultModel = recommendedModel(
       appId,
@@ -38,6 +57,13 @@ export function compatibleConversationModels(
         model.supportedProtocols === undefined ||
         model.supportedProtocols.includes(protocol),
     ),
+  );
+}
+
+export function needsCodexBridge(models: OceanwayModel[], selected: string[]): boolean {
+  return models.some(({ id, supportedProtocols }) =>
+    selected.includes(id) && !!supportedProtocols?.includes("openai-chat") &&
+    !supportedProtocols.includes("openai-responses"),
   );
 }
 
@@ -77,7 +103,7 @@ export function recommendedImageModel(models: string[]): string {
 export function recommendedModel(appId: string, models: string[]): string {
   const family =
     appId === "codex"
-      ? /gpt/i
+      ? GPT_FAMILY
       : appId.startsWith("claude")
         ? /claude/i
         : appId === "gemini"
@@ -102,7 +128,7 @@ export function recommendedModel(appId: string, models: string[]): string {
 export function familyModels(appId: string, models: string[]): string[] {
   const family =
     appId === "codex"
-      ? /gpt/i
+      ? GPT_FAMILY
       : appId.startsWith("claude")
         ? /claude/i
         : appId === "gemini"

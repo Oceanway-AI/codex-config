@@ -6,11 +6,23 @@ import React, {
   useCallback,
   useRef,
 } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { settingsApi } from "@/lib/api";
 import type { UpdateInfo } from "../lib/updater";
 import { checkForUpdate } from "../lib/updater";
 import { extractErrorMessage } from "../utils/errorUtils";
 
+type InstallState = "idle" | "downloading" | "installing" | "restarting";
+interface DownloadProgress {
+  downloaded: number;
+  total?: number;
+}
+
 interface UpdateContextValue {
+  hasChecked: boolean;
+  installState: InstallState;
+  downloadProgress: DownloadProgress;
+  installUpdate: () => Promise<void>;
   // 更新状态
   hasUpdate: boolean;
   updateInfo: UpdateInfo | null;
@@ -32,6 +44,11 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const DISMISSED_VERSION_KEY = "ccswitch:update:dismissedVersion";
   const LEGACY_DISMISSED_KEY = "dismissedUpdateVersion"; // 兼容旧键
 
+  const [hasChecked, setHasChecked] = useState(false);
+  const [installState, setInstallState] = useState<InstallState>("idle");
+  const [downloadProgress, setDownloadProgress] = useState<DownloadProgress>({
+    downloaded: 0,
+  });
   const [hasUpdate, setHasUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [isChecking, setIsChecking] = useState(false);
@@ -57,17 +74,19 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     setIsDismissed(dismissedVersion === current);
   }, [updateInfo?.availableVersion]);
 
-  const isCheckingRef = useRef(false);
+  const operationRef = useRef(false);
 
   const checkUpdate = useCallback(async () => {
-    if (isCheckingRef.current) return false;
-    isCheckingRef.current = true;
+    if (operationRef.current) return false;
+    operationRef.current = true;
     setIsChecking(true);
+    setHasChecked(false);
     setError(null);
 
     try {
       const result = await checkForUpdate({ timeout: 30000 });
 
+      setHasChecked(true);
       if (result.status === "available") {
         setHasUpdate(true);
         setUpdateInfo(result.info);
@@ -94,10 +113,11 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
       console.error("检查更新失败:", err);
       setError(extractErrorMessage(err) || "检查更新失败");
       setHasUpdate(false);
+      setUpdateInfo(null);
       throw err; // 抛出错误让调用方处理
     } finally {
       setIsChecking(false);
-      isCheckingRef.current = false;
+      operationRef.current = false;
     }
   }, []);
 
@@ -116,9 +136,52 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(LEGACY_DISMISSED_KEY);
   }, []);
 
-  // Oceanway updates remain disabled until its own signed channel is configured.
+  const installUpdate = useCallback(async () => {
+    if (operationRef.current || !updateInfo) return;
+    operationRef.current = true;
+    setError(null);
+    setInstallState("downloading");
+    setDownloadProgress({ downloaded: 0 });
+    const unlisten: UnlistenFn[] = [];
+    try {
+      unlisten.push(
+        await listen<DownloadProgress>("update-download-progress", (event) => {
+          setDownloadProgress(event.payload);
+        }),
+      );
+      unlisten.push(
+        await listen<"installing" | "restarting">(
+          "update-install-stage",
+          (event) => {
+            setInstallState(event.payload);
+          },
+        ),
+      );
+      const installed = await settingsApi.installUpdateAndRestart(
+        updateInfo.availableVersion,
+      );
+      if (installed) {
+        setInstallState("restarting");
+      } else {
+        setInstallState("idle");
+        setUpdateInfo(null);
+        setHasUpdate(false);
+        setHasChecked(true);
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err) || "安装更新失败，请重试。");
+      setInstallState("idle");
+    } finally {
+      unlisten.forEach((stop) => stop());
+      operationRef.current = false;
+    }
+  }, [updateInfo]);
 
   const value: UpdateContextValue = {
+    hasChecked,
+    installState,
+    downloadProgress,
+    installUpdate,
     hasUpdate,
     updateInfo,
     isChecking,

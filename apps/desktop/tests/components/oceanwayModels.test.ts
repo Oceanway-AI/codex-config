@@ -86,7 +86,9 @@ describe("Oceanway model modalities", () => {
     ];
     const catalog = [...media, { id: "qwen3.8-max", modelType: "text" }];
     for (const app of ["hermes", "codex", "claude", "claude-desktop", "kimi", "dsh", "gemini"]) {
-      expect(compatibleConversationModels(app, catalog, "wan-3.0-ch03")).toEqual(["qwen3.8-max"]);
+      expect(compatibleConversationModels(app, catalog, "wan-3.0-ch03")).toEqual(
+        app === "claude-desktop" ? [] : ["qwen3.8-max"],
+      );
       expect(recommendedModel(app, compatibleConversationModels(app, media))).toBe("");
     }
     expect(recommendedModel("hermes", compatibleConversationModels("hermes", catalog))).toBe("qwen3.8-max");

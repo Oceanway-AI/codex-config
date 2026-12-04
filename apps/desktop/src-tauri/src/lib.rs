@@ -521,8 +521,7 @@ pub fn run() {
 
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
-                        // 底层保留 Trace 能力，便于加载用户配置后动态调高级别。
-                        // 插件注册后会立即把全局级别收紧到 Info，避免启动阶段全量 Trace。
+                        // 默认记录 Trace，数据库就绪后应用用户保存的日志级别。
                         .level(log::LevelFilter::Trace)
                         // plugin-log 的前端 command 会直达 logger，绕过 log 宏的全局
                         // max_level；在分发层补一次过滤，确保动态总开关同样约束前端日志。
@@ -544,8 +543,8 @@ pub fn run() {
                         .build(),
                 )?;
 
-                // 用户配置存在数据库中，数据库尚未打开时使用保守的 Info 级别。
-                log::set_max_level(log::LevelFilter::Info);
+                // 用户配置存在数据库中，数据库尚未打开时使用默认日志级别。
+                log::set_max_level(proxy::types::LogConfig::default().to_level_filter());
                 log::info!("=== Oceanway Config v{} started ===", env!("CARGO_PKG_VERSION"));
             }
 
@@ -669,8 +668,7 @@ pub fn run() {
                 }
             };
 
-            // 数据库可用后立即应用持久化日志级别，避免后续服务初始化
-            // 继续使用启动阶段的 Info 回退。损坏配置显式 fail-closed 到 Info。
+            // 数据库可用后立即应用持久化日志级别；读取失败时采用默认 Trace。
             match db.get_log_config() {
                 Ok(log_config) => {
                     log::set_max_level(log_config.to_level_filter());
@@ -681,8 +679,8 @@ pub fn run() {
                     );
                 }
                 Err(e) => {
-                    log::set_max_level(log::LevelFilter::Info);
-                    log::warn!("读取日志配置失败，已回退到 info: {e}");
+                    log::set_max_level(proxy::types::LogConfig::default().to_level_filter());
+                    log::warn!("读取日志配置失败，已回退到 trace: {e}");
                 }
             }
 
@@ -1509,6 +1507,8 @@ pub fn run() {
             commands::get_log_config,
             commands::set_log_config,
             commands::restart_app,
+            commands::install_update_and_restart,
+            commands::check_app_update_available,
             commands::is_portable_mode,
             commands::copy_text_to_clipboard,
             commands::get_claude_plugin_status,

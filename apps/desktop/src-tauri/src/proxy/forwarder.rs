@@ -1654,6 +1654,12 @@ impl RequestForwarder {
         let codex_upstream_format = if matches!(app_type, AppType::Codex | AppType::GrokBuild)
             && super::providers::is_codex_responses_endpoint(endpoint)
         {
+            if matches!(app_type, AppType::Codex) && crate::oceanway::is_codex_chat_bridge(provider) {
+                if let Some(meta) = provider.meta.as_ref().filter(|m| !m.oceanway_codex_chat_models.is_empty()) {
+                    let model = mapped_body["model"].as_str().unwrap_or_default();
+                    codex_responses_to_chat = meta.oceanway_codex_chat_models.iter().any(|id| id == model);
+                }
+            }
             Some(if codex_responses_to_anthropic {
                 CodexUpstreamFormat::Anthropic
             } else if codex_responses_to_chat {

@@ -227,7 +227,7 @@ fn default_true() -> bool {
 }
 
 fn default_log_level() -> String {
-    "info".to_string()
+    "trace".to_string()
 }
 
 impl Default for RectifierConfig {
@@ -348,7 +348,7 @@ impl Default for LogConfig {
     fn default() -> Self {
         Self {
             enabled: true,
-            level: "info".to_string(),
+            level: default_log_level(),
         }
     }
 }
@@ -365,7 +365,7 @@ impl LogConfig {
             "info" => log::LevelFilter::Info,
             "debug" => log::LevelFilter::Debug,
             "trace" => log::LevelFilter::Trace,
-            _ => log::LevelFilter::Info,
+            _ => log::LevelFilter::Trace,
         }
     }
 }
@@ -453,7 +453,7 @@ mod tests {
     fn test_log_config_default() {
         let config = LogConfig::default();
         assert!(config.enabled);
-        assert_eq!(config.level, "info");
+        assert_eq!(config.level, "trace");
     }
 
     #[test]
@@ -461,7 +461,7 @@ mod tests {
         let json = "{}";
         let config: LogConfig = serde_json::from_str(json).unwrap();
         assert!(config.enabled);
-        assert_eq!(config.level, "info");
+        assert_eq!(config.level, "trace");
     }
 
     #[test]
@@ -496,12 +496,12 @@ mod tests {
         };
         assert_eq!(config.to_level_filter(), log::LevelFilter::Trace);
 
-        // 无效级别回退到 info
+        // 无效级别采用默认 trace
         let config = LogConfig {
             level: "invalid".to_string(),
             ..Default::default()
         };
-        assert_eq!(config.to_level_filter(), log::LevelFilter::Info);
+        assert_eq!(config.to_level_filter(), log::LevelFilter::Trace);
 
         // 禁用时返回 Off
         let config = LogConfig {

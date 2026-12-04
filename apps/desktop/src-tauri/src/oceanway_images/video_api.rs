@@ -1,6 +1,7 @@
 //! Durable video jobs over the customer's Oceanway API. Discovery and polling
 //! never submit a generation request. A lost POST response is never retried.
 use super::provider;
+use base64::{engine::general_purpose::{STANDARD, STANDARD_NO_PAD}, Engine as _};
 use reqwest::blocking::{Client, Response};
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
@@ -14,9 +15,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const JSON_LIMIT: u64 = 4 * 1024 * 1024;
 const VIDEO_LIMIT: u64 = 1024 * 1024 * 1024;
+const IMAGE_REFERENCE_LIMIT: usize = 12 * 1024 * 1024;
+const IMAGE_REFERENCES_TOTAL: usize = 32 * 1024 * 1024;
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-#[derive(Clone, Deserialize, Serialize, schemars::JsonSchema)]
+#[derive(Clone, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GenerateVideoRequest {
     /// Absolute existing working directory; videos are saved in output/videos.
@@ -34,7 +37,8 @@ pub struct GenerateVideoRequest {
     pub aspect_ratio: Option<String>,
     #[serde(default)]
     pub generate_audio: Option<bool>,
-    /// Ordered HTTPS image references. Preserve order and use real original files' URLs.
+    /// Ordered original PNG, JPEG or WebP images. Each string may be standard Base64,
+    /// a base64 image Data URI, a workspace file path, or an HTTPS image URL.
     #[serde(default)]
     pub reference_images: Vec<String>,
     /// Ordered HTTPS video references. Do not replace a reference with a description.
@@ -60,7 +64,7 @@ pub struct VideoJob {
 #[derive(Deserialize, Serialize)]
 struct Stored {
     job: VideoJob,
-    request: GenerateVideoRequest,
+    request: SavedRequest,
     credential: String,
     #[serde(default)]
     query_path: Option<String>,
@@ -68,6 +72,12 @@ struct Stored {
     next_poll_ms: u64,
     #[serde(default)]
     poll_interval_ms: u64,
+}
+
+// Recovery only needs an output location. Older records may contain other request fields.
+#[derive(Deserialize, Serialize)]
+struct SavedRequest {
+    workspace_directory: String,
 }
 
 fn now_ms() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis().try_into().unwrap_or(u64::MAX) }
@@ -122,16 +132,16 @@ pub fn models(home: &Path) -> Result<Value, String> {
     let (base, key) = provider::video_connection(home)?;
     let rows = catalog(&base, &key)?;
     Ok(json!({"models":rows.iter().map(|row| &row["model_name"]).collect::<Vec<_>>(),
-        "reference_transport":"https_urls", "local_file_upload_available":false,
+        "reference_transport":"base64_data_uri_local_path_or_https", "local_file_upload_available":true,
         "first_last_frame_available":false,
-        "instructions":"Preserve reference order. Local attachment upload is pending platform support; never invent a URL or substitute text for a missing attachment."}))
+        "instructions":"Pass original image bytes as standard Base64 or an image Data URI in reference_images. A workspace path or HTTPS URL also works. Video/audio references use HTTPS. Preserve reference order."}))
 }
 
 fn reference_url(value: &str) -> Result<(), String> {
-    let url = reqwest::Url::parse(value).map_err(|_| "Video references require real HTTPS URLs. Local attachment upload is not available yet.")?;
+    let url = reqwest::Url::parse(value).map_err(|_| "Expected an absolute HTTPS URL.")?;
     if url.scheme() != "https" || url.host_str().is_none() || !url.username().is_empty()
         || url.password().is_some() || url.fragment().is_some() {
-        return Err("Video references require real HTTPS URLs. Local attachment upload is not available yet.".into());
+        return Err("Expected an absolute HTTPS URL without embedded credentials or a fragment.".into());
     }
     Ok(())
 }
@@ -140,13 +150,128 @@ fn validate_input(request: &GenerateVideoRequest) -> Result<(), String> {
     if request.prompt.trim().chars().count() < 10 || request.prompt.len() > 32_000 {
         return Err("Describe the video in at least 10 characters (maximum 32000 bytes).".into());
     }
-    for url in request.reference_images.iter().chain(&request.reference_videos).chain(&request.reference_audios) {
+    for url in request.reference_videos.iter().chain(&request.reference_audios) {
         reference_url(url)?;
     }
     if !request.reference_audios.is_empty() && request.reference_images.is_empty() && request.reference_videos.is_empty() {
         return Err("An audio reference needs at least one image or video reference.".into());
     }
     Ok(())
+}
+
+struct InlineImage {
+    bytes: Vec<u8>,
+    mime: &'static str,
+    width: u32,
+    height: u32,
+}
+
+// Keep snapshots in memory only. Polling a persisted job never re-reads or re-uploads a file.
+type LocalImages = std::collections::BTreeMap<usize, InlineImage>;
+
+enum ImageSource<'a> {
+    Https,
+    File(&'a Path),
+    Base64 { encoded: &'a str, mime: Option<&'a str> },
+}
+
+fn image_source(source: &str) -> Result<ImageSource<'_>, String> {
+    if let Some(data) = source.strip_prefix("data:") {
+        let (header, encoded) = data.split_once(',').ok_or("Malformed image Data URI.")?;
+        let mime = header.strip_suffix(";base64").ok_or("Expected a Base64 image Data URI.")?;
+        if !matches!(mime, "image/png" | "image/jpeg" | "image/webp") {
+            return Err("Expected a PNG, JPEG or WebP Data URI.".into());
+        }
+        return Ok(ImageSource::Base64 { encoded, mime: Some(mime) });
+    }
+    // Every raw JPEG starts with /9j/ in Base64, which also looks like a Unix path.
+    if !source.starts_with("/9j/") {
+        let path = Path::new(source);
+        if source.starts_with("//") || (source.starts_with(r"\\") && !matches!(
+            path.components().next(), Some(std::path::Component::Prefix(p))
+                if matches!(p.kind(), std::path::Prefix::VerbatimDisk(_))
+        )) { return Err("Choose a workspace file instead of a network share.".into()); }
+        if path.is_absolute() {
+            if source.len() > 8192 { return Err("Image reference path is too long.".into()); }
+            return Ok(ImageSource::File(path));
+        }
+        if source.contains(':') {
+            if source.len() > 8192 { return Err("Image reference URL is too long.".into()); }
+            reference_url(source)?;
+            return Ok(ImageSource::Https);
+        }
+    }
+    Ok(ImageSource::Base64 { encoded: source, mime: None })
+}
+
+fn decode_reference(encoded: &str, declared: Option<&str>, limit: usize) -> Result<InlineImage, String> {
+    if encoded.len() > limit.div_ceil(3) * 4 {
+        return Err("Base64 image exceeds the file or total byte limit.".into());
+    }
+    let engine = if encoded.ends_with('=') { &STANDARD } else { &STANDARD_NO_PAD };
+    let bytes = engine.decode(encoded).map_err(|_| "Invalid Base64 image data.")?;
+    if bytes.len() > limit { return Err("Decoded image exceeds the file or total byte limit.".into()); }
+    let (mime, width, height) = super::image_api::video_reference_info(&bytes)?;
+    if declared.is_some_and(|expected| expected != mime) {
+        return Err("Image Data URI MIME type does not match the image content.".into());
+    }
+    Ok(InlineImage { bytes, mime, width, height })
+}
+
+fn snapshot_images(sources: &mut [String], workspace: &Path, home: &Path) -> Result<LocalImages, String> {
+    let mut images = LocalImages::new();
+    let mut remaining = IMAGE_REFERENCES_TOTAL;
+    for (index, source) in sources.iter_mut().enumerate() {
+        let kind = image_source(source).map_err(|e| format!("Reference image {}: {e}", index + 1))?;
+        let limit = remaining.min(IMAGE_REFERENCE_LIMIT);
+        let image = match kind {
+            ImageSource::Https => continue,
+            _ if images.len() >= 9 => return Err("At most nine inline reference images can be attached.".into()),
+            ImageSource::File(path) => super::image_api::read_video_reference(path, workspace, home, limit)
+                .map(|(bytes, mime, width, height)| InlineImage { bytes, mime, width, height }),
+            ImageSource::Base64 { encoded, mime } => decode_reference(encoded, mime, limit),
+        }.map_err(|e| format!("Reference image {}: {e}", index + 1))?;
+        remaining -= image.bytes.len();
+        images.insert(index, image);
+        // The indexed snapshot owns the bytes; release the source string but retain its slot.
+        *source = String::new();
+    }
+    Ok(images)
+}
+
+fn image_values(sources: &[String], local: &LocalImages, spec: &Value) -> Option<Value> {
+    let mut bare_base64 = false;
+    if !local.is_empty() {
+        if let Some(formats) = spec.get("source_formats") {
+            if !formats.as_array()?.iter().any(|f| matches!(f.as_str(), Some("data-uri" | "data-url"))) {
+                if !formats.as_array()?.iter().any(|f| f == "base64") { return None; }
+                bare_base64 = true;
+            }
+        }
+        let total: usize = local.values().map(|img| img.bytes.len()).sum();
+        if spec["max_total_bytes"].as_u64().is_some_and(|max| total as u64 > max) { return None; }
+        for img in local.values() {
+            let ratio = f64::from(img.width) / f64::from(img.height);
+            if spec["mime_types"].as_array().is_some_and(|m| !m.iter().any(|t| t == img.mime))
+                || spec["max_item_bytes"].as_u64().is_some_and(|max| img.bytes.len() as u64 > max)
+                || [("width", img.width), ("height", img.height)].iter().any(|(axis, v)| {
+                    spec[format!("min_{axis}")].as_u64().is_some_and(|min| u64::from(*v) < min)
+                        || spec[format!("max_{axis}")].as_u64().is_some_and(|max| u64::from(*v) > max)
+                }) || spec["min_aspect_ratio"].as_f64().is_some_and(|min| ratio < min)
+                   || spec["max_aspect_ratio"].as_f64().is_some_and(|max| ratio > max) { return None; }
+        }
+    }
+    sources.iter().enumerate().map(|(i, s)| {
+        if let Some(img) = local.get(&i) {
+            let mut value = if bare_base64 { String::new() } else { format!("data:{};base64,", img.mime) };
+            STANDARD.encode_string(&img.bytes, &mut value);
+            Some(Value::String(value))
+        } else {
+            if spec.get("source_formats").is_some_and(|formats| !formats.as_array()
+                .is_some_and(|fs| fs.iter().any(|f| f == "https-url"))) { return None; }
+            reference_url(s).ok().map(|_| Value::String(s.clone()))
+        }
+    }).collect::<Option<Vec<_>>>().map(Value::Array)
 }
 
 fn conforms(value: &Value, schema: &Value) -> bool {
@@ -164,7 +289,7 @@ fn conforms(value: &Value, schema: &Value) -> bool {
     }
 }
 
-fn payload(request: &GenerateVideoRequest, models: &[Value]) -> Result<Value, String> {
+fn payload(request: &GenerateVideoRequest, models: &[Value], local: &LocalImages) -> Result<Value, String> {
     validate_input(request)?;
     let model = if request.model.is_empty() {
         models.iter().find(|m| m["model"] == "seedance-2.0").or_else(|| models.first())
@@ -176,7 +301,7 @@ fn payload(request: &GenerateVideoRequest, models: &[Value]) -> Result<Value, St
     ordered.sort_by_key(|variant| variant["id"] != profile["default_variant"]);
     for variant in ordered {
         if let Some(native) = variant.get("native_request_variant") {
-            if let Some(body) = native_payload(request, &model["model"], native) { return Ok(body); }
+            if let Some(body) = native_payload(request, &model["model"], native, local) { return Ok(body); }
             continue;
         }
         if variant["method"] != "POST" || variant["path"] != "/videos" || variant["protocol"] != "openai-video" { continue; }
@@ -204,16 +329,20 @@ fn payload(request: &GenerateVideoRequest, models: &[Value]) -> Result<Value, St
             let input = variant["native_reference_inputs"].as_array().and_then(|inputs| inputs.iter().find(|input|
                 input["transport"] == "url-array" && input["roles"].as_array().is_some_and(|roles|roles.iter().any(|r|r==role))));
             if let Some(input) = input.filter(|i| urls.len() as u64 <= i["max_items"].as_u64().unwrap_or(0)) {
-                if let Some(field) = input["field"].as_str() { body[field] = json!(urls); }
+                let values = if role == "reference_image" { image_values(urls, local, input) } else { Some(json!(urls)) };
+                if let (Some(field), Some(values)) = (input["field"].as_str(), values) { body[field] = values; }
                 else { compatible = false; }
             } else { compatible = false; }
         }
         if compatible { return Ok(body); }
     }
+    if !local.is_empty() {
+        return Err("No compatible video variant accepts these original images with the requested options. Check the image role, count, format, dimensions and size. No generation request was sent.".into());
+    }
     Err("The requested duration, resolution or references do not match this model's current capabilities. Call get_video_models; do not silently change the user's request.".into())
 }
 
-fn native_payload(request: &GenerateVideoRequest, model: &Value, native: &Value) -> Option<Value> {
+fn native_payload(request: &GenerateVideoRequest, model: &Value, native: &Value, local: &LocalImages) -> Option<Value> {
     if native["protocol"] != "sora.video" || native["method"] != "POST" ||
         native["operation"] != "create" || native["path"] != "/v1/videos" ||
         !native["content_types"].as_array()?.iter().any(|t| t == "application/json") { return None; }
@@ -247,13 +376,14 @@ fn native_payload(request: &GenerateVideoRequest, model: &Value, native: &Value)
         let spec = native["native_reference_inputs"].as_array()?.iter().find(|r|
             r["role"] == role && r["transport"] == "url-array")?;
         if urls.len() as u64 > spec["max_items"].as_u64()? { return None; }
+        let values = if role == "reference_image" { image_values(urls, local, spec)? } else { json!(urls) };
         let pointer = spec["pointer"].as_str()?.strip_prefix('/')?;
         if let Some(field) = pointer.strip_prefix("metadata/") {
             properties.get("metadata")?.get("properties")?.get(field)?;
-            body["metadata"][field] = json!(urls);
+            body["metadata"][field] = values;
         } else {
             properties.get(pointer)?;
-            body[pointer] = json!(urls);
+            body[pointer] = values;
         }
     }
     fn required_present(body: &Value, schema: &Value) -> bool {
@@ -333,7 +463,7 @@ fn save(path: &Path, stored: &Stored) -> Result<(), String> {
 
 /// The lock is held through capability checks and the POST receipt. OS file
 /// locking also prevents two Agent processes from polling/saving the same job.
-pub struct Submission { path: PathBuf, stored: Stored, _lock: File }
+pub struct Submission { path: PathBuf, stored: Stored, request: GenerateVideoRequest, local: LocalImages, _lock: File }
 
 pub fn prepare(home: &Path, mut request: GenerateVideoRequest) -> Result<(VideoJob, Submission), String> {
     validate_input(&request)?;
@@ -342,9 +472,14 @@ pub fn prepare(home: &Path, mut request: GenerateVideoRequest) -> Result<(VideoJ
     let workspace = fs::canonicalize(workspace).map_err(|_| "Video workspace is unavailable.")?;
     request.workspace_directory = workspace.to_string_lossy().into_owned();
     let (_, key) = provider::video_connection(home)?;
-    if serde_json::to_string(&request).map_err(|_|"Invalid video request.")?.contains(&key) {
+    if [&request.workspace_directory, &request.prompt, &request.model].into_iter()
+        .chain(request.resolution.iter()).chain(request.aspect_ratio.iter())
+        .chain(&request.reference_images).chain(&request.reference_videos).chain(&request.reference_audios)
+        .any(|value| value.contains(&key)) {
         return Err("Do not include provider credentials in video requests.".into());
     }
+    let home_abs = fs::canonicalize(home).map_err(|_| "Oceanway data directory is unavailable.")?;
+    let local = snapshot_images(&mut request.reference_images, &workspace, &home_abs)?;
     let id = format!("video-{}-{}-{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos(), std::process::id(), SEQUENCE.fetch_add(1,Ordering::Relaxed));
     let path = root(home)?.join(&id);
     fs::create_dir(&path).map_err(|_| "Could not create a video job.")?;
@@ -352,9 +487,10 @@ pub fn prepare(home: &Path, mut request: GenerateVideoRequest) -> Result<(VideoJ
     lock.try_lock().map_err(|_| "Video job is busy.")?;
     let job = VideoJob { id, status:"preparing".into(), model:request.model.clone(), task_id:None, progress:None, output_path:None, error:None,
         reference_counts:[request.reference_images.len(),request.reference_videos.len(),request.reference_audios.len()] };
-    let stored = Stored {job:job.clone(), request, credential:format!("{:x}",Sha256::digest(key.as_bytes())), query_path:None, next_poll_ms:0,poll_interval_ms:3000};
+    let saved_request = SavedRequest { workspace_directory: request.workspace_directory.clone() };
+    let stored = Stored {job:job.clone(), request: saved_request, credential:format!("{:x}",Sha256::digest(key.as_bytes())), query_path:None, next_poll_ms:0,poll_interval_ms:3000};
     save(&path,&stored)?;
-    Ok((job,Submission {path,stored,_lock:lock}))
+    Ok((job,Submission {path,stored,request,local,_lock:lock}))
 }
 
 impl Submission {
@@ -363,11 +499,11 @@ impl Submission {
             let (base, key) = provider::video_connection(home)?;
             if self.stored.credential != format!("{:x}",Sha256::digest(key.as_bytes())) { return Err("Oceanway Key changed before video submission.".into()); }
             let entries = catalog(&base, &key)?;
-            let model = if self.stored.request.model.is_empty() { entries.first() } else {
-                entries.iter().find(|m| m["model_name"] == self.stored.request.model)
+            let model = if self.request.model.is_empty() { entries.first() } else {
+                entries.iter().find(|m| m["model_name"] == self.request.model)
             }.ok_or("No matching authorized video model.")?;
             let profile = super::catalog::detail_from(&client()?, &catalog_root(&base)?, model)?;
-            let body = payload(&self.stored.request, &[json!({"model":model["model_name"], "profile":profile})])?;
+            let body = payload(&self.request, &[json!({"model":model["model_name"], "profile":profile})], &self.local)?;
             if cancelled() { return Err("Video request was stopped before submission.".into()); }
             self.stored.job.model = body["model"].as_str().unwrap_or("").into();
             self.stored.job.status = "submitting".into();
@@ -534,11 +670,11 @@ mod tests {
                 "metadata":{"properties":{"resolution":{"type":"string","enum":["720p"]},"image_urls":{"type":"array"}}}}},
             "native_reference_inputs":[{"pointer":"/metadata/image_urls","role":"reference_image","transport":"url-array","max_items":1}]});
         let model=json!("doubao-seedance-official");
-        let body=native_payload(&request,&model,&native).unwrap();
+        let body=native_payload(&request,&model,&native,&LocalImages::new()).unwrap();
         assert_eq!(body["metadata"],json!({"aspect_ratio":"16:9","image_urls":request.reference_images,"resolution":"720p"}));
         assert_eq!(body["duration"],5);
         request.duration=Some(30);
-        assert!(native_payload(&request,&model,&native).is_none());
+        assert!(native_payload(&request,&model,&native,&LocalImages::new()).is_none());
     }
 
     #[test]
@@ -558,22 +694,22 @@ mod tests {
         req.reference_videos=vec!["https://assets.example/movement.mp4".into()];
         req.reference_audios=vec!["https://assets.example/rhythm.wav".into()];
         req.generate_audio=Some(true);
-        let body=payload(&req,&models_fixture()).unwrap();
+        let body=payload(&req,&models_fixture(),&LocalImages::new()).unwrap();
         assert_eq!(body["images"],json!(req.reference_images));
         assert_eq!(body["reference_videos"],json!(req.reference_videos));
         assert_eq!(body["reference_audios"],json!(req.reference_audios));
         assert_eq!(body["generate_audio"],true);
         assert!(body.get("audio").is_none());
-        req.resolution=Some("1080p".into());assert!(payload(&req,&models_fixture()).is_err());
-        req.resolution=None;req.duration=Some(30);assert!(payload(&req,&models_fixture()).is_err());
-        req.duration=None;req.reference_images=vec!["https://assets.example/image.png".into();10];assert!(payload(&req,&models_fixture()).is_err());
+        req.resolution=Some("1080p".into());assert!(payload(&req,&models_fixture(),&LocalImages::new()).is_err());
+        req.resolution=None;req.duration=Some(30);assert!(payload(&req,&models_fixture(),&LocalImages::new()).is_err());
+        req.duration=None;req.reference_images=vec!["https://assets.example/image.png".into();10];assert!(payload(&req,&models_fixture(),&LocalImages::new()).is_err());
     }
     #[test]
     fn local_attachments_and_unpublished_roles_are_not_silently_dropped() {
         let mut req=request();
         for path in ["C:\\images\\reference.png","/tmp/reference.mp4","data:image/png;base64,AAA","file:///tmp/audio.wav"] {
-            req.reference_images=vec![path.into()];
-            assert!(validate_input(&req).unwrap_err().contains("Local attachment upload"));
+            req.reference_videos=vec![path.into()];
+            assert!(validate_input(&req).is_err());
         }
         assert!(serde_json::from_value::<GenerateVideoRequest>(json!({"workspace_directory":"/tmp","prompt":"video prompt","first_image_url":"https://example.com/a.png"})).is_err());
     }
@@ -581,6 +717,9 @@ mod tests {
     struct Fixture {home:PathBuf,base:String,seen:Arc<Mutex<Vec<String>>>,stop:Arc<std::sync::atomic::AtomicBool>}
     impl Fixture {
         fn new(post_status:&'static str,post_body:&'static str) -> Self {
+            Self::with_images(post_status, post_body, None)
+        }
+        fn with_images(post_status:&'static str,post_body:&'static str, expected_images: Option<Vec<String>>) -> Self {
             let home=std::env::temp_dir().join(format!("oceanway-video-test-{}-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos(),SEQUENCE.fetch_add(1,Ordering::Relaxed)));
             fs::create_dir(&home).unwrap();
             let home=fs::canonicalize(home).unwrap();
@@ -609,11 +748,16 @@ mod tests {
                     else if line.contains("/model-catalog/detail?") {("200 OK","application/json",json!({"success":true,"data":{"state":"detail","model_name":"seedance-2.0","price_version":"p","capability_revision":"c","connection_revision":1,"model":{"media_generation_profile":{"variants":[{"native_request_variant":{
                         "protocol":"sora.video","method":"POST","operation":"create","path":"/v1/videos",
                         "content_types":["application/json"],"defaults":{"duration":5,"metadata":{"aspect_ratio":"16:9"}},
-                        "request_schema":{"required":["model","prompt","duration","metadata"],"properties":{"model":{},"prompt":{},"metadata":{},"duration":{}}}
+                        "request_schema":{"required":["model","prompt","duration","metadata"],"properties":{"model":{},"prompt":{},"metadata":{"properties":{"image_urls":{"type":"array"}}},"duration":{}}},
+                        "native_reference_inputs":[{"pointer":"/metadata/image_urls","role":"reference_image","transport":"url-array","max_items":3,"mime_types":["image/png","image/jpeg","image/webp"],"min_width":2,"max_width":256}]
                     }}]}}}}).to_string().into_bytes())}
                     else if line.starts_with("POST /v1/videos ") {
+                        let mut metadata = json!({"aspect_ratio":"16:9"});
+                        if let Some(expected) = &expected_images {
+                            metadata["image_urls"] = json!(expected);
+                        }
                         assert_eq!(serde_json::from_slice::<Value>(&bytes[header_end..header_end+length]).unwrap(),
-                            json!({"prompt":request().prompt,"model":"seedance-2.0","duration":5,"metadata":{"aspect_ratio":"16:9"}}));
+                            json!({"prompt":request().prompt,"model":"seedance-2.0","duration":5,"metadata":metadata}));
                         (post_status,"application/json",post_body.as_bytes().to_vec())}
                     else if line.contains("/content ") {let mut mp4=vec![0;256];mp4[4..8].copy_from_slice(b"ftyp");("200 OK","video/mp4",mp4)}
                     else {("200 OK","application/json",br#"{"id":"task_fixture","status":"completed","progress":100}"#.to_vec())};
@@ -625,6 +769,113 @@ mod tests {
         fn request(&self)->GenerateVideoRequest {let mut req=request();req.workspace_directory=self.home.to_string_lossy().into_owned();req}
     }
     impl Drop for Fixture {fn drop(&mut self){self.stop.store(true,Ordering::SeqCst);let _=fs::remove_dir_all(&self.home);}}
+
+    #[test]
+    fn previous_image_original_is_sent_once_in_order_without_a_hosted_upload() {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::new_rgb8(8, 8).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let png = png.into_inner();
+        let data = format!("data:{};base64,{}", "image/png", STANDARD.encode(&png));
+        let expected = vec![data.clone(), "https://assets.example/existing.png".into(), data];
+        let fixture = Fixture::with_images("200 OK", r#"{"id":"task_fixture","status":"queued"}"#, Some(expected));
+        let home = fixture.home.join("app");
+        fs::create_dir(&home).unwrap();
+        provider::video_fixture(&home, &fixture.base, "fixture-video-key");
+        let workspace = fixture.home.join("workspace");
+        let dir = workspace.join("output/images/previous-job");
+        fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("1.png");
+        fs::write(&image, &png).unwrap();
+        let mut req = request();
+        req.workspace_directory = workspace.to_string_lossy().into_owned();
+        let path = image.to_string_lossy().into_owned();
+        req.reference_images = vec![path.clone(), "https://assets.example/existing.png".into(), path];
+        let (job, submission) = prepare(&home, req.clone()).unwrap();
+        let saved = fs::read_to_string(job_path(&home, &job.id).unwrap().join("job.json")).unwrap();
+        assert!(!saved.contains(&STANDARD.encode(&png)));
+        assert_eq!(job.reference_counts, [3,0,0]);
+        for rule in [json!({"mime_types":["image/jpeg"]}), json!({"max_item_bytes":1}), json!({"max_total_bytes":1}), json!({"min_height":9}),
+            json!({"max_aspect_ratio":0.5}), json!({"source_formats":["https-url"]})] {
+            assert!(image_values(&req.reference_images, &submission.local, &rule).is_none());
+        }
+        fs::write(&image, b"not original").unwrap(); // do not reopen after prepare
+        submission.run(&home, || false);
+        assert_eq!(status(&home, &job.id).unwrap().task_id.as_deref(), Some("task_fixture"));
+        assert!(prepare(&home, req.clone()).is_err());
+        req.reference_images = vec![home.join("image-provider.json").to_string_lossy().into_owned()];
+        assert!(prepare(&home, req).is_err());
+        assert_eq!(fixture.seen.lock().unwrap().iter().filter(|s| s.starts_with("POST ")).count(), 1);
+    }
+
+    #[test]
+    fn raw_and_data_uri_images_submit_in_order_without_a_url_or_local_file() {
+        let mut state = 1u32;
+        let image = image::RgbImage::from_fn(96, 96, |_, _| {
+            image::Rgb(std::array::from_fn(|_| {
+                state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                (state >> 24) as u8
+            }))
+        });
+        let image = image::DynamicImage::ImageRgb8(image);
+        let mut inputs = Vec::new();
+        let mut expected = Vec::new();
+        for (format, mime) in [(image::ImageFormat::Png, "image/png"),
+            (image::ImageFormat::Jpeg, "image/jpeg"), (image::ImageFormat::WebP, "image/webp")] {
+            let mut raw = std::io::Cursor::new(Vec::new());
+            image.write_to(&mut raw, format).unwrap();
+            let encoded = STANDARD.encode(raw.get_ref());
+            let uri = format!("data:{mime};base64,{encoded}");
+            match format {
+                image::ImageFormat::Png => {
+                    assert!(encoded.len() > 8192);
+                    inputs.push(encoded.trim_end_matches('=').to_owned());
+                }
+                image::ImageFormat::Jpeg => {
+                    assert!(encoded.starts_with("/9j/"));
+                    inputs.push(encoded);
+                }
+                _ => inputs.push(uri.clone()),
+            }
+            expected.push(uri);
+        }
+        let fixture = Fixture::with_images("200 OK", r#"{"id":"task_fixture","status":"queued"}"#, Some(expected));
+        let mut req = fixture.request();
+        req.reference_images = inputs.clone();
+        let (job, submission) = prepare(&fixture.home, req).unwrap();
+        assert_eq!(job.reference_counts, [3,0,0]);
+        let record = job_path(&fixture.home, &job.id).unwrap().join("job.json");
+        let saved = fs::read_to_string(&record).unwrap();
+        assert!(inputs.iter().all(|encoded| !saved.contains(encoded)));
+        submission.run(&fixture.home, || false);
+        assert_eq!(status(&fixture.home, &job.id).unwrap().task_id.as_deref(), Some("task_fixture"));
+        let saved = fs::read_to_string(record).unwrap();
+        assert!(inputs.iter().all(|encoded| !saved.contains(encoded)));
+        assert_eq!(fixture.seen.lock().unwrap().iter().filter(|s| s.starts_with("POST ")).count(), 1);
+    }
+
+    #[test]
+    fn invalid_inline_images_fail_before_requests_and_respect_wire_formats() {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::new_rgb8(8, 8).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let encoded = STANDARD.encode(png.get_ref());
+        let fixture = Fixture::new("200 OK", "{}");
+        for source in [format!("data:{};base64,{encoded}", "image/jpeg"),
+            format!("data:{};base64,?", "image/png"), "YWJjZA==".into(), String::new(),
+            "file:///tmp/x.png".into()] {
+            let mut req = fixture.request();
+            req.reference_images = vec![source];
+            assert!(prepare(&fixture.home, req).is_err());
+        }
+        assert!(fixture.seen.lock().unwrap().is_empty());
+        assert!(!fixture.home.join("video-jobs").exists());
+        assert!(decode_reference(&encoded, None, png.get_ref().len()-1).is_err());
+        let bytes = decode_reference(&encoded, None, png.get_ref().len()).unwrap();
+        let images = LocalImages::from([(0, bytes)]);
+        let slots = [String::new()];
+        assert_eq!(image_values(&slots, &images, &json!({"source_formats":["base64"]})),
+            Some(json!([encoded])));
+        assert!(image_values(&slots, &images, &json!({"source_formats":["https-url"]})).is_none());
+    }
 
     #[test]
     fn saved_task_resumes_download_without_another_paid_post_or_saved_key() {

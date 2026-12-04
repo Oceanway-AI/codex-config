@@ -1,12 +1,105 @@
-name: Package Oceanway Config (manual)
+name: Prepare signed Oceanway Config release
 
 on:
   workflow_dispatch:
+    inputs:
+      notes:
+        description: Release notes shown in the application
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
-# A manual dispatch passes its event to the reusable build workflow.
+concurrency:
+  group: oceanway-stable-release
+  cancel-in-progress: false
+
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate release version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          node -e 'const fs=require("fs"); const v=require("./apps/desktop/package.json").version; if(require("./apps/desktop/src-tauri/tauri.conf.json").version!==v || !fs.readFileSync("apps/desktop/src-tauri/Cargo.toml","utf8").includes(`version = "${v}"`)) process.exit(1)'
+          if gh release view "v$version" --json isDraft --jq '.isDraft' > draft.txt 2>/dev/null; then
+            [[ "$(cat draft.txt)" == true ]] || { echo 'This version is already published'; exit 1; }
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/commits/v$version" --jq .sha > tag-sha.txt 2>/dev/null; then
+            [[ "$(cat tag-sha.txt)" == "$GITHUB_SHA" ]] || { echo 'Existing tag points at another commit'; exit 1; }
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
   package:
+    needs: prepare
     uses: ./.github/workflows/build.yml
+    with:
+      sign_updates: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+  draft:
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: updater-*
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: Oceanway-Config-macos-*
+          path: installers
+          merge-multiple: true
+      - name: Verify signatures with the client public key
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y minisign
+          python3 - <<'PYTHON'
+          import base64, json, pathlib, subprocess, tempfile
+          config = json.loads(pathlib.Path('apps/desktop/src-tauri/tauri.conf.json').read_text())
+          with tempfile.TemporaryDirectory() as directory:
+              key = pathlib.Path(directory) / 'public.key'
+              key.write_bytes(base64.b64decode(config['plugins']['updater']['pubkey'], validate=True))
+              for signature in pathlib.Path('release').glob('*.sig'):
+                  decoded = pathlib.Path(directory) / 'signature'
+                  decoded.write_bytes(base64.b64decode(signature.read_text().strip(), validate=True))
+                  subprocess.run(['minisign', '-Vm', str(signature.with_suffix('')), '-p', str(key), '-x', str(decoded)], check=True)
+          PYTHON
+      - name: Assemble release and update manifest
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+        run: |
+          cp installers/*.zip release/
+          node -e 'require("fs").writeFileSync("notes.md", process.env.RELEASE_NOTES)'
+          node apps/desktop/scripts/create-updater-manifest.mjs release "$RELEASE_VERSION" notes.md
+      - name: Upload to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$RELEASE_VERSION"
+          # Published releases are immutable here. Retrying only replaces draft assets.
+          if gh release view "$tag" --json isDraft --jq '.isDraft' > draft.txt 2>/dev/null; then
+            [[ "$(cat draft.txt)" == true ]] || { echo 'This version is already published'; exit 1; }
+            gh release edit "$tag" --target "$GITHUB_SHA" --notes-file notes.md
+            gh release upload "$tag" release/* --clobber
+          else
+            gh release create "$tag" release/* --draft --target "$GITHUB_SHA" --title "Oceanway Config $RELEASE_VERSION" --notes-file notes.md
+          fi

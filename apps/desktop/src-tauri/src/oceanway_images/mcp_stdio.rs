@@ -225,12 +225,12 @@ fn tools() -> Vec<Tool> {
         .with_annotations(annotations(false, false, true)),
         Tool::new(
             "get_video_models",
-            "List video models available to the current Oceanway account for video generation. Discovery does not generate or charge. References must be HTTPS URLs.",
+            "List video models available to the current Oceanway account. Image references accept standard Base64, image Data URIs, workspace paths or HTTPS URLs. Discovery does not generate or charge.",
             JsonObject::new(),
         ).with_input_schema::<EmptyArgs>().with_annotations(annotations(true, true, true)),
         Tool::new(
             "generate_video",
-            "Generate one real video through Oceanway when the user asks for a video. Supports text and ordered HTTPS image, video, and audio references; preserve the actual reference URLs and their roles as @image1, @video1, @audio1. Get model capabilities first when choosing parameters. Local attachments cannot yet be uploaded: explain this if only local files are available, never invent URLs or silently replace references with descriptions. Returns a durable job ID promptly. Poll get_video_job until completed, then display the output_path. Requests may be charged. Never automatically repeat a failed or uncertain submission. No cancellation API is available.",
+            "Generate one real video through Oceanway when the user asks for a video. Pass original image bytes directly as a standard Base64 string or an image Data URI in reference_images. For a previous get_image_job result you may pass the original absolute path in its workspace_directory. Image inputs can be mixed with HTTPS links in the requested order. Keep encoded images in tool arguments. Video and audio references use HTTPS URLs. Preserve @image1, @video1, @audio1 roles and honor model limits. Never drop or replace an unavailable reference with a description. Poll get_video_job for the output_path. Requests may be charged. Never repeat a failed or uncertain submission automatically. No cancellation API is available.",
             JsonObject::new(),
         ).with_input_schema::<GenerateVideoRequest>().with_annotations(annotations(false, false, true)),
         Tool::new(
