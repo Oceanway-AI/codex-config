@@ -319,17 +319,27 @@ async fn fetch_models(key: &str, base: &str, include_capabilities: bool) -> Resu
 
 async fn discover_catalog(client: &reqwest::Client, key: &str, base: &str, origin: Option<&str>) -> Result<ModelCatalog, String> {
     let stage = "读取授权模型列表（GET 服务地址/models）";
-    let payload = catalog_json(client.get(format!("{base}/models")).bearer_auth(key), stage, 4 << 20).await?;
-    let mut models = parse_models(&payload).map_err(|e| format!("{stage}：{e}"))?;
+    let started = std::time::Instant::now();
+    let mut models = catalog_json(client.get(format!("{base}/models")).bearer_auth(key), stage, 4 << 20).await
+        .and_then(|payload| parse_models(&payload).map_err(|e| format!("{stage}：{e}")))
+        .inspect_err(|error| log::warn!("授权模型列表读取失败（{} ms）：{error}", started.elapsed().as_millis()))?;
+    log::info!("授权模型列表已读取：{} 个模型，{} ms，读取公开兼容信息={}",
+        models.len(), started.elapsed().as_millis(), origin.is_some());
     let mut warning = None;
     if let Some(origin) = origin {
         let stage = format!("读取模型兼容信息（GET {OFFERING_PATH}）");
+        let started = std::time::Instant::now();
         let request = client.get(format!("{origin}{OFFERING_PATH}"))
             .header(reqwest::header::ACCEPT_ENCODING, "gzip");
         let offering = tokio::time::timeout(OFFERING_TIMEOUT, catalog_json(request, &stage, 32 << 20))
             .await.unwrap_or_else(|_| Err(format!("{stage}：等待超过 {} 秒，已使用当前 Key 的模型列表。可继续选择文本模型", OFFERING_TIMEOUT.as_secs())));
         warning = offering.and_then(|payload| attach_model_protocols(&mut models, &payload)
             .map_err(|e| format!("{stage}：{e}"))).err();
+        if let Some(reason) = &warning {
+            log::warn!("公开兼容信息读取失败（{} ms）：{reason}", started.elapsed().as_millis());
+        } else {
+            log::info!("公开兼容信息已读取（{} ms）", started.elapsed().as_millis());
+        }
     }
     Ok(ModelCatalog {
         video_available: origin.is_some() && warning.is_none() && supports_official_video(base, &models),
