@@ -1,4 +1,5 @@
 import { getVersion } from "@tauri-apps/api/app";
+import { check } from "@tauri-apps/plugin-updater";
 
 export type UpdateChannel = "stable" | "beta";
 
@@ -27,6 +28,22 @@ export async function checkForUpdate(
 ): Promise<
   { status: "up-to-date" } | { status: "available"; info: UpdateInfo }
 > {
-  void opts;
-  throw new Error("Oceanway 更新通道尚未启用，请查看项目发布说明。");
+  if (opts.channel && opts.channel !== "stable") {
+    throw new Error("当前仅支持正式版更新。");
+  }
+  const update = await check({ timeout: opts.timeout ?? 30000 });
+  if (!update) return { status: "up-to-date" };
+  try {
+    return {
+      status: "available",
+      info: {
+        currentVersion: update.currentVersion,
+        availableVersion: update.version,
+        notes: update.body,
+        pubDate: update.date,
+      },
+    };
+  } finally {
+    await update.close();
+  }
 }

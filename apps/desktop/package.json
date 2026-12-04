@@ -1,6 +1,6 @@
 {
   "name": "oceanway-config-desktop",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Oceanway desktop configuration application, based on CC Switch",
   "type": "module",
   "scripts": {

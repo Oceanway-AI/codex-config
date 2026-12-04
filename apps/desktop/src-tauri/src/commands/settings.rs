@@ -277,8 +277,21 @@ pub async fn restart_app(app: AppHandle) -> Result<bool, String> {
 /// `process.relaunch()`，旧进程可能已经处在 bundle 被替换后的不稳定窗口期。
 /// 这里把退出清理、安装和重启串在同一个后端流程中，避免依赖旧前端继续执行。
 #[tauri::command]
-pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> {
-    let builder = app.updater_builder();
+pub async fn install_update_and_restart(
+    app: AppHandle,
+    expected_version: Option<String>,
+) -> Result<bool, String> {
+    // Keep the lock in the backend so remounts and other windows cannot install twice.
+    static INSTALL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _guard = INSTALL_LOCK
+        .try_lock()
+        .map_err(|_| "应用更新正在进行中".to_string())?;
+    if super::is_portable_mode().await? {
+        return Err("便携版请从项目发布页下载后手动更新。".to_string());
+    }
+    let builder = app
+        .updater_builder()
+        .timeout(std::time::Duration::from_secs(30));
     // Windows 上 updater 以 `msiexec /passive /promptrestart` 安装 MSI。passive 没有模态框、
     // 未指定重启选项时，安装目录里有文件被占用，Windows Installer 会不经确认直接重启系统
     // （#8534）。`/promptrestart` 只对应 REBOOTPROMPT，挡不住这一点，因此显式追加
@@ -290,7 +303,7 @@ pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> 
         .build()
         .map_err(|e| format!("初始化更新器失败: {e}"))?;
 
-    let Some(update) = updater
+    let Some(mut update) = updater
         .check()
         .await
         .map_err(|e| format!("检查更新失败: {e}"))?
@@ -298,6 +311,8 @@ pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> 
         return Ok(false);
     };
 
+    validate_update_version(expected_version.as_deref(), &update.version)?;
+    update.timeout = Some(std::time::Duration::from_secs(600));
     log::info!("开始下载应用更新: {}", update.version);
     let progress_handle = app.clone();
     let mut downloaded: u64 = 0;
@@ -318,6 +333,7 @@ pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> 
         .await
         .map_err(|e| format!("下载更新失败: {e}"))?;
 
+    let _ = app.emit("update-install-stage", "installing");
     log::info!("开始安装应用更新: {}", update.version);
 
     #[cfg(target_os = "windows")]
@@ -349,10 +365,18 @@ pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> 
         crate::save_window_state_before_exit(&app);
         crate::cleanup_before_exit(&app).await;
 
+        let _ = app.emit("update-install-stage", "restarting");
         log::info!("应用更新安装完成，正在重启应用");
         tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
         crate::restart_process(&app);
     }
+}
+
+fn validate_update_version(expected: Option<&str>, available: &str) -> Result<(), String> {
+    if expected.is_some_and(|version| version != available) {
+        return Err("可用版本已变化，请重新检查更新后再安装。".to_string());
+    }
+    Ok(())
 }
 
 /// 检查是否有可用的应用更新，返回可用的新版本号（无更新时返回 None）。
@@ -364,6 +388,7 @@ pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> 
 pub async fn check_app_update_available(app: AppHandle) -> Result<Option<String>, String> {
     let updater = app
         .updater_builder()
+        .timeout(std::time::Duration::from_secs(30))
         .build()
         .map_err(|e| format!("初始化更新器失败: {e}"))?;
     let update = updater
@@ -403,12 +428,84 @@ pub async fn set_auto_launch(enabled: bool) -> Result<bool, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::merge_settings_for_save;
+    use super::{merge_settings_for_save, validate_update_version};
+
+    #[test]
+    fn update_install_requires_the_version_confirmed_by_the_user() {
+        assert!(validate_update_version(Some("0.1.4"), "0.1.4").is_ok());
+        assert!(validate_update_version(Some("0.1.4"), "0.1.5").is_err());
+        assert!(validate_update_version(None, "0.1.5").is_ok());
+    }
     use crate::settings::{
         AppSettings, CodexOfficialHistoryUnifyMigration, CodexProviderTemplateMigration,
         CodexThirdPartyHistoryProviderBucketMigration, LocalMigrations, S3SyncSettings,
         WebDavSyncSettings,
     };
+
+    // A test-only signing key and loopback server exercise the real updater verifier.
+    #[tokio::test]
+    async fn updater_download_verifies_signed_bytes_and_rejects_tampering() {
+        use axum::{routing::get, Json, Router};
+        use tauri_plugin_updater::UpdaterExt;
+
+        const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFEMjM3MDZGOTlDRkFBMzAKUldRd3FzK1piM0FqclpWU0RxY3FsRS9PR1AzVFRwMnVtQ3RmaDZaYSt1RXpTMExpNW9wZUR5OGIK";
+        const SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRd3FzK1piM0FqclFSVmJVdklidENLVWFRQ2FxTTV2T24zM3ZqNVJnNkZlcWN3QS9GNk9hWWhmRVcrVEZkWTk0RjRReVN1bmhSUEhwblNGd2NFMEppY3BDWmtBNWE2QUFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzQ4MDE3CWZpbGU6cGFja2FnZQo0TFpvMlg4T2dsVFJ2a3VSaVVrY3c5azBDeGZwdnFhb1hVZ0tVSTBjdnhZdW9yTUc5UUt4UExJWlJhTHJMZExJMm1zM2t3Q2lvZk5aNWNRZXFzK0tEZz09Cg==";
+        for (bytes, should_verify) in [
+            ("Oceanway signed update test fixture", true),
+            ("tampered update package", false),
+        ] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let manifest = serde_json::json!({
+                "version": "99.0.0",
+                "notes": "fixture",
+                "platforms": {"test": {
+                    "url": format!("http://{address}/package"),
+                    "signature": SIGNATURE,
+                }},
+            });
+            let router = Router::new()
+                .route("/latest.json", get(move || async move { Json(manifest) }))
+                .route("/package", get(move || async move { bytes }));
+            let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+            let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+            context.config_mut().plugins.0.insert(
+                "updater".into(),
+                serde_json::json!({
+                    "pubkey": PUBKEY,
+                    "dangerousInsecureTransportProtocol": true,
+                    "endpoints": [format!("http://{address}/latest.json")],
+                }),
+            );
+            let app = tauri::test::mock_builder()
+                .plugin(tauri_plugin_updater::Builder::new().build())
+                .build(context)
+                .unwrap();
+            let builder = app
+                .updater_builder()
+                .target("test")
+                .no_proxy()
+                .timeout(std::time::Duration::from_secs(5));
+            #[cfg(target_os = "macos")]
+            let builder = builder.executable_path("/tmp/Oceanway.app/Contents/MacOS/oceanway");
+            let updater = builder.build().unwrap();
+            let update = updater
+                .check()
+                .await
+                .unwrap()
+                .expect("available test version");
+            let result = update.download(|_, _| {}, || {}).await;
+            server.abort();
+            assert_eq!(
+                result.is_ok(),
+                should_verify,
+                "signature verification: {result:?}"
+            );
+            if should_verify {
+                assert_eq!(result.unwrap(), bytes.as_bytes());
+            }
+        }
+    }
 
     #[test]
     fn save_settings_should_keep_the_existing_lightweight_mode() {

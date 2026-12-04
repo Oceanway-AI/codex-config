@@ -22,11 +22,15 @@ cargo test --manifest-path apps/desktop/src-tauri/src/oceanway_images/test-harne
 
 ## 构建与交付
 
-[build.yml](../.github/workflows/build.yml) 在日常推送和 PR 上运行三平台检查。手动运行时才生成安装包、检查包内 MCP 并上传制品。选择 `main` 仅生成 Actions 制品；以下命令选择重建分支，三个目标通过且仍为分支最新提交时会更新 [oceanway-preview](https://github.com/Oceanway-AI/codex-config/releases/tag/oceanway-preview)，请确认预览发布已获授权。
+[build.yml](../.github/workflows/build.yml) 在目标为 `main` 的 PR 新建或重新打开时执行三平台检查、打包和包内 MCP 验证，产物保存在 Actions Artifacts。追加提交后需关闭并重新打开 PR，验证当前提交。
 
-```shell
-gh workflow run build.yml --repo Oceanway-AI/codex-config --ref codex/oceanway-config-rebuild
-```
+[release.yml](../.github/workflows/release.yml) 是手动签名发布入口。选择已核对的源码分支或提交，填写用户可见的更新说明。版本取 `apps/desktop/package.json` 并核对 Tauri / Cargo 配置，正式通道只接受 `x.y.z`。三个平台均通过后生成 Release 草稿，包括 Windows EXE、macOS 两种架构 ZIP 与 `.app.tar.gz` 更新包、签名、`latest.json` 和 `SHA256SUMS.txt`。清单指向 `v<版本>` 的固定下载地址。重复执行只替换草稿资产，已公开版本需要递增版本后另发。
+
+更新源为 `https://github.com/Oceanway-AI/codex-config/releases/latest/download/latest.json`。发布负责人核对草稿源码、完整性校验和更新说明，取得发布授权后发布并设为 latest，客户端才可发现该版本。首次安装带更新按钮的客户端后，后续版本可在“设置 → 关于”检查、确认安装并重启。旧版 0.1.3 及之前须手动安装一次。便携版使用下载页面手动更新。
+
+签名使用仓库 Secret `TAURI_SIGNING_PRIVATE_KEY` 与可选的 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`，公钥固定在 `apps/desktop/src-tauri/tauri.conf.json`。本轮在本机受限配置目录保留私钥备份，不进入源码或制品。换签名密钥前先安排旧公钥客户端升级过渡版本，已有客户端验证信任链需单独核对。普通 PR 构建不读取签名私钥，签名构建使用 `--config src-tauri/tauri.updater.conf.json`。
+
+更新下载先完成签名验证，再执行已有安装、配置退出清理和重启流程。检查超时 30 秒，安装时重新核对用户确认版本，下载超时 10 分钟。下载失败、签名失败或版本已变化时保留明确错误并可重试。应用标识、数据目录与宿主文件的保留按 CFG-A10、28～30 在实际升级环境验证。
 
 真实接入测试使用独立数据目录和 Agent 进程，按需求文档的验收编号记录结果，完成后清理测试环境。用户手册使用实际安装包的操作截图。
 
