@@ -4,6 +4,7 @@ export interface WebsiteConnection {
   endpoint: string;
   apiKey: string;
 }
+export type CodexProtocol = "openai-responses" | "openai-chat";
 
 export interface ConnectionSummary {
   videoEnabled?: boolean;
@@ -13,7 +14,7 @@ export interface ConnectionSummary {
   configuredApps: string[];
   defaultImageModel: string | null;
   allowedImageModels?: string[];
-  appModels?: Record<string, { model: string; models: string[] }>;
+  appModels?: Record<string, { model: string; models: string[]; codexProtocol?: CodexProtocol }>;
 }
 export interface OceanwayModel {
   id: string;
@@ -21,6 +22,7 @@ export interface OceanwayModel {
   modelType?: string;
 }
 export interface ModelCatalog {
+  compatibilityWarning?: string;
   videoAvailable?: boolean;
   baseUrl: string;
   models: OceanwayModel[];
@@ -37,6 +39,8 @@ export interface DetectedApp {
   reason?: string;
 }
 export interface ApplyRequest {
+  codexProtocol?: CodexProtocol;
+  codexChatBridge?: boolean;
   enableVideo?: boolean;
   apiKey: string;
   closeCodexConfirmed?: boolean;

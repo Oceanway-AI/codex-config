@@ -2,6 +2,18 @@
 
 更新：2026-11-19。工作包：WP-CODEXCONFIG-001。分支：`codex/oceanway-config-rebuild`。
 
+## 2026-12-04：自定义站点与 Console 的 Codex 模型筛选
+
+本地缺陷核验基于 `v0.1.3`（`599894b`）工作树。沿用 DEV-X-07-001 v1.1、DEV-X-07-002 v1.2 的 F01、F03 和 CFG-A12～14，按开发交付和测试步骤复核目录、选择与配置写入。原 WP-CODEXCONFIG-001 作为历史来源。
+
+| 环境 | 操作与结果 |
+| --- | --- |
+| `console.oceanway.tech` | 用该站测试 Key 请求 `/v1/models`，再读取公开能力目录。两次 HTTP 200，125 个 ID 全部匹配。桌面命令 `oceanway_check_key` 接收带末尾 `/` 的根地址，前端筛出 87 个 Responses 文本模型，默认勾选 11 个 GPT，默认值 `gpt-6.2-sol`。本批未复现“模型兼容信息无效，请重试”。 |
+| `zt.ocean-way.top` | 用该站测试 Key 读取目录，HTTP 200，共 19 个模型。11 项只声明 `openai`，另有 5 项同时声明图片生成、3 项同时声明 Gemini。GPT 文本项仅声明 Chat Completions，原筛选结果为空。 |
+| 本机隔离夹具 | 使用临时 Codex 配置、本地 Chat 上游和虚构凭据，核对 Responses 请求转换、答复内容、目标模型、地址前缀和重新切回直连。Rust `oceanway` 组 176 项通过，2 项既有环境专项忽略。前端配置与模型筛选 32 项通过，TypeScript 检查通过。 |
+
+两次线上核验范围为模型目录读取。ZT 转换验证使用本机模拟上游。发布安装包及用户现场的版本、网络和响应仍待核对。
+
 ## 2026-11-19：Codex 新装与已有安装（CFG-A15～16）
 
 验收代码：[`13ba0e97ac56`](https://github.com/Oceanway-AI/codex-config/commit/13ba0e97ac56976aa35751ca834ea2fbc08b1fe5)。在干净的 GitHub 托管桌面使用 Oceanway 下载服务器的实际 Codex 安装包。验收对生产检测和重启逻辑检查了旧进程退出及新窗口出现。

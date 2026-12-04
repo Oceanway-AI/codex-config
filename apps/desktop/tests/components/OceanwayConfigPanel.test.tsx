@@ -130,6 +130,73 @@ beforeEach(() => {
 });
 
 describe("Oceanway guided configuration", () => {
+  it("keeps the catalog usable and preserves a manual Codex protocol on retry", async () => {
+    const user = userEvent.setup();
+    const warning = "读取模型兼容信息（GET /api/platform/v1/public/offering）：HTTP 502";
+    vi.mocked(oceanwayApi.checkKey).mockResolvedValue({
+      baseUrl: "https://console.oceanway.tech/v1", checkedAt: "fixture",
+      compatibilityWarning: warning,
+      models: [
+        { id: "qwen3.8-max", modelType: "text", supportedProtocols: [] },
+        { id: "gpt-image-2", modelType: "image" },
+      ],
+    });
+    mount("codex");
+    await connect(user);
+    expect(screen.getByText(warning)).toBeVisible();
+    await user.selectOptions(screen.getByLabelText("Codex 连接协议"), "openai-chat");
+    const qwen = screen.getByRole("checkbox", { name: "接入 Codex 对话 qwen3.8-max" });
+    expect(qwen).not.toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "接入 Codex 对话 gpt-image-2" })).toBeNull();
+    await user.click(qwen);
+    await user.click(screen.getByRole("button", { name: "重新读取模型目录" }));
+    await waitFor(() => expect(oceanwayApi.checkKey).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole("button", { name: "一键配置" }));
+    expect(oceanwayApi.apply).toHaveBeenCalledWith(expect.objectContaining({
+      codexProtocol: "openai-chat", codexChatBridge: true,
+      apps: [{ appId: "codex", model: "qwen3.8-max", models: ["qwen3.8-max"] }],
+    }));
+  });
+  it("configures a custom chat-only text catalog for Codex using the local bridge", async () => {
+    const user = userEvent.setup();
+    const endpoint = "https://relay.example/v1";
+    vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
+      baseUrl: endpoint, checkedAt: "fixture",
+      models: [
+        { id: "gpt-6.2-sol", modelType: "text", supportedProtocols: ["openai-chat"] },
+        { id: "gpt-image-2", modelType: "image", supportedProtocols: ["openai-chat"] },
+      ],
+    });
+    render(<QueryClientProvider client={new QueryClient()}>
+      <OceanwayConfigPanel appId="codex" websiteImport={{ endpoint, apiKey: "fixture-key" }} />
+    </QueryClientProvider>);
+    expect(await screen.findByText(/请保持 Oceanway Config 运行/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "一键配置" }));
+    expect(oceanwayApi.apply).toHaveBeenCalledWith(expect.objectContaining({
+      baseUrl: endpoint, codexChatBridge: true,
+      apps: [{ appId: "codex", model: "gpt-6.2-sol", models: ["gpt-6.2-sol"] }],
+    }));
+  });
+  it("leaves a chat-only non-GPT model available for manual selection when there are no GPT models", async () => {
+    const user = userEvent.setup();
+    vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
+      baseUrl: "https://console.oceanway.tech/v1", checkedAt: "fixture",
+      models: [{ id: "qwen-chat", modelType: "text", supportedProtocols: ["openai-chat"] }],
+    });
+    mount("codex");
+    await connect(user);
+    const choice = screen.getByRole("checkbox", { name: "接入 Codex 对话 qwen-chat" });
+    const apply = screen.getByRole("button", { name: "一键配置" });
+    expect(choice).not.toBeChecked();
+    expect(apply).toBeDisabled();
+    await user.click(choice);
+    expect(apply).toBeEnabled();
+    await user.click(apply);
+    expect(oceanwayApi.apply).toHaveBeenCalledWith(expect.objectContaining({
+      codexChatBridge: true,
+      apps: [{ appId: "codex", model: "qwen-chat", models: ["qwen-chat"] }],
+    }));
+  });
   it("uses the manual multi-app workflow after confirmed site import; writes nothing until Apply", async () => {
     const user = userEvent.setup();
     const endpoint = "https://desk.example/v1";
@@ -266,14 +333,14 @@ describe("Oceanway guided configuration", () => {
     expect(screen.getByText(/生图已配好/)).toBeVisible();
     expect(screen.queryByText(/视频已配好/)).toBeNull();
   });
-  it("keeps incompatible models out of the other-series picker", async () => {
+  it("shows compatible alternatives alongside preselected models and routes a mixed selection", async () => {
     vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
       models: [
         { id: "gpt-5", supportedProtocols: ["openai-responses"] },
         { id: "gpt-5-mini", supportedProtocols: ["openai-responses"] },
         {
           id: "kimi-k3-1",
-          supportedProtocols: ["openai-chat", "openai-responses"],
+          supportedProtocols: ["openai-chat"],
         },
         { id: "claude-sonnet-5-5", supportedProtocols: ["anthropic-messages"] },
       ].map((model) => ({ ...model, modelType: "text" })),
@@ -284,10 +351,11 @@ describe("Oceanway guided configuration", () => {
     mount("codex");
     await connect(user);
     await expandModel(user, "Codex");
-    await user.click(screen.getByRole("button", { name: "选择其他系列模型" }));
-    expect(
-      screen.getByRole("checkbox", { name: "接入 Codex 对话 kimi-k3-1" }),
-    ).toBeInTheDocument();
+    const kimi = screen.getByRole("checkbox", { name: "接入 Codex 对话 kimi-k3-1" });
+    expect(kimi).not.toBeChecked();
+    expect(screen.queryByText(/请保持 Oceanway Config 运行/)).toBeNull();
+    await user.click(kimi);
+    expect(screen.getByText(/请保持 Oceanway Config 运行/)).toBeVisible();
     expect(
       screen.queryByRole("checkbox", {
         name: "接入 Codex 对话 claude-sonnet-5-5",
@@ -299,6 +367,12 @@ describe("Oceanway guided configuration", () => {
     expect(
       screen.getByRole("checkbox", { name: "接入 Codex 对话 gpt-5-mini" }),
     ).toBeChecked();
+    await user.selectOptions(screen.getByLabelText("Codex 对话默认模型"), "kimi-k3-1");
+    await user.click(screen.getByRole("button", { name: "一键配置" }));
+    expect(oceanwayApi.apply).toHaveBeenCalledWith(expect.objectContaining({
+      codexChatBridge: true,
+      apps: [{ appId: "codex", model: "kimi-k3-1", models: ["gpt-5-mini","gpt-5","kimi-k3-1"] }],
+    }));
   });
   it("saves multiple selected models and changes the default when its model is removed", async () => {
     vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
@@ -596,9 +670,6 @@ describe("Oceanway guided configuration", () => {
       within(codex).queryByRole("option", { name: "gpt-image-1" }),
     ).toBeNull();
     await user.click(
-      screen.getAllByRole("button", { name: "选择其他系列模型" })[0],
-    );
-    await user.click(
       screen.getByRole("checkbox", {
         name: "接入 Codex 对话 claude-sonnet-4-5",
       }),
@@ -626,19 +697,19 @@ describe("Oceanway guided configuration", () => {
     );
   });
 
-  it("retains the selected other-family model when returning to recommended models", async () => {
+  it("retains the selected other-family model when reopening the picker", async () => {
     const user = userEvent.setup();
     mount();
     await connect(user);
-    const codex = await expandModel(user, "Codex");
-    await user.click(screen.getByRole("button", { name: "选择其他系列模型" }));
+    let codex = await expandModel(user, "Codex");
     await user.click(
       screen.getByRole("checkbox", {
         name: "接入 Codex 对话 claude-sonnet-4-5",
       }),
     );
     await user.selectOptions(codex, "claude-sonnet-4-5");
-    await user.click(screen.getByRole("button", { name: "只看推荐系列" }));
+    await user.click(screen.getByRole("button", { name: "更换 Codex 模型" }));
+    codex = await expandModel(user, "Codex");
     expect(codex).toHaveValue("claude-sonnet-4-5");
     expect(
       within(codex).getByRole("option", { name: "claude-sonnet-4-5" }),

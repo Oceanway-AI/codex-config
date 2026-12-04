@@ -44,6 +44,8 @@ pub struct Model {
 #[serde(rename_all = "camelCase")]
 pub struct ModelCatalog {
     video_available: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compatibility_warning: Option<String>,
     base_url: String,
     models: Vec<Model>,
     checked_at: String,
@@ -83,6 +85,10 @@ impl AppSelection {
 pub struct ApplyRequest {
     api_key: String,
     #[serde(default)]
+    codex_protocol: Option<CodexProtocol>,
+    #[serde(default)]
+    codex_chat_bridge: bool,
+    #[serde(default)]
     enable_video: bool,
     #[serde(default)]
     close_codex_confirmed: bool,
@@ -92,6 +98,13 @@ pub struct ApplyRequest {
     image_model: Option<String>,
     #[serde(default)]
     allowed_image_models: Vec<String>,
+}
+#[derive(Clone, Copy, Deserialize, Serialize)]
+enum CodexProtocol {
+    #[serde(rename = "openai-responses")]
+    Responses,
+    #[serde(rename = "openai-chat")]
+    Chat,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -216,43 +229,69 @@ fn resolve_key(input: &str, base: &str) -> Result<String, String> {
     }
 }
 
-async fn fetch_models(key: &str, base: &str) -> Result<Vec<Model>, String> {
-    // Send credentials only to the endpoint explicitly selected by the user.
+const OFFERING_PATH: &str = "/api/platform/v1/public/offering";
+
+async fn catalog_json(request: reqwest::RequestBuilder, stage: &str, limit: usize) -> Result<Value, String> {
+    let describe_network = |e: reqwest::Error| {
+        let detail = if e.is_timeout() { "请求超时，请检查网络后重试" }
+            else if e.is_connect() { "连接失败，请检查服务地址、网络或代理" }
+            else { "响应传输中断，请重试" };
+        format!("{stage}：{detail}")
+    };
+    let mut response = request.send().await.map_err(describe_network)?;
+    let status = response.status();
+    if !status.is_success() {
+        let hint = match status.as_u16() {
+            401 | 403 => "请核对该站点的访问权限",
+            404 => "站点未提供此接口，请核对服务地址",
+            429 => "请求过于频繁，请稍后重试",
+            _ => "请检查站点服务后重试",
+        };
+        return Err(format!("{stage}：HTTP {}，{hint}", status.as_u16()));
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(describe_network)? {
+        if chunk.len() > limit - body.len() {
+            return Err(format!("{stage}：响应超过 {} MiB", limit / (1024 * 1024)));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&body).map_err(|error| {
+        let detail = if body.iter().all(u8::is_ascii_whitespace) { "响应为空" }
+            else if body.iter().copied().find(|b| !b.is_ascii_whitespace()) == Some(b'<') { "返回了网页而非 JSON，请检查网关或登录跳转" }
+            else if error.is_eof() { "JSON 响应不完整" }
+            else { "JSON 格式错误" };
+        format!("{stage}：HTTP {}，{detail}", status.as_u16())
+    })
+}
+
+async fn fetch_models(key: &str, base: &str) -> Result<ModelCatalog, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(25))
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .map_err(|_| "无法初始化 API 连接")?;
-    let response = client
-        .get(format!("{base}/models"))
-        .bearer_auth(key)
-        .send()
-        .await
-        .map_err(|_| "无法连接服务地址，请检查地址和网络后重试")?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(format!("Oceanway Key 检查失败（HTTP {}）", status.as_u16()));
+        .map_err(|_| "读取授权模型列表：无法初始化网络连接")?;
+    discover_catalog(&client, key, base, capability_origin(base)).await
+}
+
+async fn discover_catalog(client: &reqwest::Client, key: &str, base: &str, origin: Option<&str>) -> Result<ModelCatalog, String> {
+    let stage = "读取授权模型列表（GET 服务地址/models）";
+    let payload = catalog_json(client.get(format!("{base}/models")).bearer_auth(key), stage, 4 << 20).await?;
+    let mut models = parse_models(&payload).map_err(|e| format!("{stage}：{e}"))?;
+    let mut warning = None;
+    if let Some(origin) = origin {
+        let stage = format!("读取模型兼容信息（GET {OFFERING_PATH}）");
+        let offering = catalog_json(client.get(format!("{origin}{OFFERING_PATH}")), &stage, 32 << 20).await;
+        warning = offering.and_then(|payload| attach_model_protocols(&mut models, &payload)
+            .map_err(|e| format!("{stage}：{e}"))).err();
     }
-    if response
-        .content_length()
-        .is_some_and(|n| n > 4 * 1024 * 1024)
-    {
-        return Err("模型列表响应过大".into());
-    }
-    let payload: Value = response
-        .json()
-        .await
-        .map_err(|_| "Oceanway 返回的模型列表无效")?;
-    let mut models = parse_models(&payload)?;
-    let Some(origin) = capability_origin(base) else { return Ok(models); };
-    let offering: Value = client
-        .get(format!("{origin}/api/platform/v1/public/offering"))
-        .send().await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|_| "暂时无法读取模型兼容信息，请重试")?
-        .json().await.map_err(|_| "模型兼容信息无效，请重试")?;
-    attach_model_protocols(&mut models, &offering)?;
-    Ok(models)
+    Ok(ModelCatalog {
+        video_available: warning.is_none() && supports_official_video(base, &models),
+        compatibility_warning: warning,
+        base_url: base.to_owned(),
+        models,
+        checked_at: chrono::Utc::now().to_rfc3339(),
+    })
 }
 
 fn capability_origin(base: &str) -> Option<&'static str> {
@@ -265,7 +304,10 @@ fn capability_origin(base: &str) -> Option<&'static str> {
 
 fn attach_model_protocols(models: &mut [Model], offering: &Value) -> Result<(), String> {
     let rows = offering.pointer("/data/models").and_then(Value::as_array)
-        .ok_or("模型兼容信息缺少 models")?;
+        .ok_or("JSON 缺少 data.models 数组")?;
+    if !rows.iter().any(|row| row["model_name"].as_str().is_some_and(|name| !name.is_empty())) {
+        return Err("data.models 中没有有效的 model_name".into());
+    }
     for model in models {
         // The authenticated catalog determines entitlement. Public metadata only
         // describes how those already-authorized models can be invoked.
@@ -290,6 +332,24 @@ fn supports_official_video(base: &str, models: &[Model]) -> bool {
         && m.supported_protocols.as_ref().is_some_and(|p| p.iter().any(|v| v == "openai-video")))
 }
 
+fn selected_codex_chat_models(selection: &AppSelection, models: &[Model]) -> Vec<String> {
+    if selection.app_id != "codex" {
+        return Vec::new();
+    }
+    let selected = selection.selected_models();
+    models.iter().filter(|model| selected.contains(&model.id)
+        && model.model_type.as_deref() == Some("text")
+        && model.supported_protocols.as_ref().is_some_and(|protocols|
+            protocols.iter().any(|p| p == "openai-chat")
+            && !protocols.iter().any(|p| p == "openai-responses")))
+        .map(|model| model.id.clone()).collect()
+}
+
+pub(crate) fn is_codex_chat_bridge(provider: &Provider) -> bool {
+    provider.id == PROVIDER_ID
+        && provider.meta.as_ref().and_then(|m| m.api_format.as_deref()) == Some("openai_chat")
+}
+
 fn conversation_protocol(app: &str, default_model: &str) -> &'static str {
     match app {
         "codex" => "openai-responses",
@@ -309,12 +369,14 @@ fn catalog_model(id: &str, row: &Value) -> Model {
     let caps = row.get("supportedProtocols").or_else(|| row.get("supported_protocols"))
         .and_then(Value::as_array);
     let endpoints = row.get("supported_endpoint_types").and_then(Value::as_array);
-    let protocols: Option<Vec<String>> = caps.map(|values|
-        values.iter().filter_map(Value::as_str).map(str::to_owned).collect()
-    ).or_else(|| endpoints.map(|values| values.iter().filter_map(Value::as_str).map(|kind| match kind {
-        "openai" => "openai-chat", "openai-response" => "openai-responses",
-        "anthropic" => "anthropic-messages", other => other,
-    }.to_owned()).collect()));
+    let protocols = caps.or(endpoints).map(|values| values.iter().filter_map(Value::as_str)
+        .map(|kind| match kind {
+            "openai" if caps.is_none() => "openai-chat",
+            "/v1/chat/completions" => "openai-chat",
+            "openai-response" | "/v1/responses" => "openai-responses",
+            "anthropic" if caps.is_none() => "anthropic-messages",
+            other => other,
+        }.to_owned()).collect());
     let hints: Vec<_> = caps.into_iter().chain(endpoints).flatten().filter_map(Value::as_str).collect();
     let name = id.to_ascii_lowercase();
     let declared = row.get("modelType").or_else(|| row.get("model_type")).and_then(Value::as_str);
@@ -414,15 +476,9 @@ pub async fn oceanway_get_connection(
 
 #[tauri::command]
 pub async fn oceanway_check_key(api_key: String, base_url: Option<String>) -> Result<ModelCatalog, String> {
-    let base = resolve_base(base_url.as_deref())?;
-    let key = resolve_key(&api_key, &base)?;
-    let models = fetch_models(&key, &base).await?;
-    Ok(ModelCatalog {
-        video_available: supports_official_video(&base, &models),
-        base_url: base,
-        models,
-        checked_at: chrono::Utc::now().to_rfc3339(),
-    })
+    let base = resolve_base(base_url.as_deref()).map_err(|e| format!("检查服务地址：{e}"))?;
+    let key = resolve_key(&api_key, &base).map_err(|e| format!("读取 API Key：{e}"))?;
+    fetch_models(&key, &base).await
 }
 
 #[tauri::command]
@@ -538,7 +594,13 @@ fn provider_model_selection(app: &str, provider: &Provider) -> Option<Value> {
     else if app == "kimi" { settings.pointer("/models/oceanway/model")?.as_str()?.to_owned() }
     else if app == "dsh" { settings["defaultModel"].as_str().map(str::to_owned).unwrap_or_else(||models.first().cloned().unwrap_or_default()) }
     else { models.first()?.clone() };
-    Some(json!({"model":model,"models":models}))
+    let mut result = json!({"model":model,"models":models});
+    if app == "codex" {
+        if let Some(protocol) = settings.get("oceanwayCodexProtocol") {
+            result["codexProtocol"] = protocol.clone();
+        }
+    }
+    Some(result)
 }
 
 fn config_paths(id: &str) -> Result<Vec<PathBuf>, String> {
@@ -573,7 +635,7 @@ pub(crate) fn merge_image_rule(original: &str) -> Result<String, String> {
 fn managed_media_rule(original: &str, video: bool) -> Result<String, String> {
     let rule = format!("{IMAGE_RULE_START}\nWhen the user requests image generation or image editing, use the oceanway_images MCP tools: generate_images, then get_image_job until completion. Omit the model to use the configured Oceanway image model. When the user wants to choose an image model, call get_image_models and pass any returned model ID. For multiple images, submit one generate_images call with count equal to the total requested and prompts for distinct images; the service handles concurrency. Return completed image files as they become available while polling the same job until completion. For image edits, pass uploaded local attachments in ordered reference_paths and real HTTPS image links in reference_urls. The MCP reads the original files and sends their bytes using the selected model's protocol. Never replace references with descriptions or invented URLs. If the endpoint rejects local files, report the error without silently changing models or generating without the reference. Do not use built-in imagegen or an image CLI as a fallback. Do not automatically retry failed paid requests.\n{IMAGE_RULE_END}");
     let rule = if video {
-        rule.replace(IMAGE_RULE_END, &format!("For a requested video use oceanway_images: list get_video_models, submit generate_video once, then poll get_video_job for the saved output_path. Never resubmit automatically or invent reference URLs.\n{IMAGE_RULE_END}"))
+        rule.replace(IMAGE_RULE_END, &format!("For a requested video use oceanway_images: list get_video_models, submit generate_video once, then poll get_video_job for the saved output_path. Pass original reference image bytes as Base64 or an image Data URI in reference_images. For a generated picture you may also use its get_image_job item path with its workspace_directory. Never resubmit automatically or invent reference URLs.\n{IMAGE_RULE_END}"))
     } else { rule };
     match (
         original.find(IMAGE_RULE_START),
@@ -833,7 +895,11 @@ fn validate_selection(request: &ApplyRequest, models: &[Model]) -> Result<(), St
                 return Err(format!("{model} 不是已确认的文本模型，不能设为对话模型。图片和视频请通过 MCP 使用。"));
             }
             let protocol = conversation_protocol(&selection.app_id, &selection.model);
-            if row.supported_protocols.as_ref().is_some_and(|protocols| !protocols.iter().any(|value| value == protocol)) {
+            if selection.app_id == "codex" && request.codex_protocol.is_some() {
+                continue;
+            }
+            if row.supported_protocols.as_ref().is_some_and(|protocols| !protocols.iter().any(|value|
+                value == protocol || (selection.app_id == "codex" && value == "openai-chat"))) {
                 return Err(format!("模型 {model} 不支持此应用的当前连接方式，请重新选择兼容模型"));
             }
         }
@@ -890,15 +956,35 @@ fn save_and_switch_provider(
         crate::settings::update_settings(settings)?;
     }
     let apply = || {
-        if let Some(existing) = state.db.get_provider_by_id(PROVIDER_ID, app.as_str())? {
-            validate_provider(&existing).map_err(|_| {
+        let existing = state.db.get_provider_by_id(PROVIDER_ID, app.as_str())?;
+        let bridge = *app == AppType::Codex && is_codex_chat_bridge(&provider);
+        let previous_bridge = *app == AppType::Codex && existing.as_ref().is_some_and(is_codex_chat_bridge)
+            && crate::mode::current::mode_state(app).proxy_route.as_deref() == Some(PROVIDER_ID)
+            && crate::mode::current::is_proxy(app);
+        if let Some(existing) = &existing {
+            validate_provider(existing).map_err(|_| {
                 crate::AppError::Message("已有同名供应商，请先检查；不会覆盖其他服务的配置".into())
             })?;
+        }
+        if bridge {
+            ensure_local_codex_bridge(state)?;
+        }
+        if existing.is_some() {
             ProviderService::update(state, app.clone(), None, provider)?;
         } else {
             ProviderService::add_without_switching(state, app.clone(), provider)?;
         }
-        ProviderService::switch(state, app.clone(), PROVIDER_ID)?;
+        if bridge {
+            tauri::async_runtime::block_on(crate::mode::controller::enter_with_route(
+                state, app, false, Some(PROVIDER_ID),
+            )).map_err(crate::AppError::Message)?;
+        } else {
+            if previous_bridge {
+                tauri::async_runtime::block_on(crate::mode::controller::exit(state, app))
+                    .map_err(crate::AppError::Message)?;
+            }
+            ProviderService::switch(state, app.clone(), PROVIDER_ID)?;
+        }
         if *app == AppType::Codex {
             // Enable the upstream shared history bucket only after the config
             // and history have been applied. A failed preflight must not alter
@@ -927,19 +1013,46 @@ fn save_and_switch_provider(
     }
 }
 
+fn ensure_local_codex_bridge(state: &AppState) -> Result<(), crate::AppError> {
+    fn local(host: &str) -> bool {
+        host.eq_ignore_ascii_case("localhost") || host.trim_matches(['[', ']'])
+            .parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    }
+    let config = tauri::async_runtime::block_on(state.db.get_proxy_config())?;
+    let status = tauri::async_runtime::block_on(state.proxy_service.get_status())
+        .map_err(crate::AppError::Message)?;
+    if !local(&config.listen_address) || (status.running && !local(&status.address))
+        || crate::settings::get_proxy_client_host().as_deref().is_some_and(|host| !local(host)) {
+        return Err(crate::AppError::Message("Codex 协议转换需要本机路由，请将监听地址和客户端地址设为 127.0.0.1 后重试".into()));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn oceanway_apply_config(
     state: tauri::State<'_, AppState>,
     request: ApplyRequest,
 ) -> Result<ApplyResult, String> {
     let _guard = APPLY_LOCK.lock().await;
-    let base = resolve_base(request.base_url.as_deref())?;
-    let key = resolve_key(&request.api_key, &base)?;
-    let models = fetch_models(&key, &base).await?;
-    validate_selection(&request, &models)?;
+    let base = resolve_base(request.base_url.as_deref()).map_err(|e| format!("检查服务地址：{e}"))?;
+    let key = resolve_key(&request.api_key, &base).map_err(|e| format!("读取 API Key：{e}"))?;
+    let catalog = fetch_models(&key, &base).await?;
+    let models = catalog.models;
+    validate_selection(&request, &models).map_err(|e| format!("保存前校验模型：{e}"))?;
+    let chat_models = request.apps.iter().find(|app| app.app_id == "codex")
+        .map(|app| match request.codex_protocol {
+            Some(CodexProtocol::Chat) => app.selected_models(),
+            Some(CodexProtocol::Responses) => Vec::new(),
+            None => selected_codex_chat_models(app, &models),
+        }).unwrap_or_default();
+    if request.codex_chat_bridge != !chat_models.is_empty() {
+        return Err(format!("保存前校验 Codex 协议：{}。请重新读取目录，或在「选择模型」中指定连接协议",
+            catalog.compatibility_warning.as_deref().unwrap_or("模型目录已变化")));
+    }
     let video = request.enable_video;
-    if video && !supports_official_video(&base, &models) {
-        return Err("当前站点或 Key 不支持 Oceanway 视频生成。请重新连接后再配置。".into());
+    if video && !catalog.video_available {
+        return Err(format!("校验视频 MCP：{}。请重试或取消视频生成后保存",
+            catalog.compatibility_warning.as_deref().unwrap_or("当前站点或 Key 没有可用视频型号")));
     }
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -966,7 +1079,7 @@ pub async fn oceanway_apply_config(
                 }
             }
         }
-        let backup = backup_configs(&home, &backup_apps)?;
+        let backup = backup_configs(&home, &backup_apps).map_err(|e| format!("备份应用配置：{e}"))?;
         // Upstream supports preserving the original ChatGPT login alongside the
         // custom provider. Oceanway makes this invariant, not a user toggle.
         let mut settings = crate::settings::get_settings();
@@ -983,8 +1096,19 @@ pub async fn oceanway_apply_config(
         for selection in request.apps {
             let outcome = (|| -> Result<(), String> {
                 let app = app_type(&selection.app_id)?;
-                let provider = provider_for_base(&selection, &key, &base)?;
-                save_and_switch_provider(&state, &app, provider).map_err(|e| e.to_string())?;
+                let mut provider = provider_for_base(&selection, &key, &base)?;
+                if app == AppType::Codex {
+                    if let Some(protocol) = request.codex_protocol {
+                        provider.settings_config["oceanwayCodexProtocol"] = json!(protocol);
+                    }
+                }
+                if app == AppType::Codex && !chat_models.is_empty() {
+                    let meta = provider.meta.get_or_insert_with(Default::default);
+                    meta.api_format = Some("openai_chat".into());
+                    meta.oceanway_codex_chat_models = chat_models.clone();
+                }
+                save_and_switch_provider(&state, &app, provider)
+                    .map_err(|e| format!("写入并启用 {} 配置：{e}", app.as_str()))?;
                 if app == AppType::OpenCode {
                     crate::opencode_config::set_default_model(&format!(
                         "{PROVIDER_ID}/{}",
@@ -1265,6 +1389,72 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "Read-only Console smoke test; pipe a site-specific test key on stdin"]
+    async fn live_console_model_picker_catalog() {
+        let mut key = String::new();
+        std::io::stdin().read_line(&mut key).unwrap();
+        assert!(!key.trim().is_empty());
+        let catalog = oceanway_check_key(key, Some(format!("{ORIGIN}/"))).await.unwrap();
+        assert_eq!(catalog.base_url, API_BASE);
+        println!("PICKER_CATALOG={}", serde_json::to_string(&catalog).unwrap());
+    }
+
+    #[tokio::test]
+    async fn oceanway_catalog_keeps_authorized_models_when_public_metadata_fails() {
+        use axum::{http::{HeaderMap, StatusCode}, routing::get, Json, Router};
+        let server = Router::new()
+            .route("/v1/models", get(|headers: HeaderMap| async move {
+                assert_eq!(headers["authorization"], "Bearer fixture-key");
+                Json(json!({"data":[{"id":"gpt-6.2-sol"},{"id":"gpt-image-2"}]}))
+            }))
+            .route("/denied/models", get(|| async { StatusCode::UNAUTHORIZED }))
+            .route("/bad-json/models", get(|| async { "{invalid" }))
+            .route("/bad-schema/models", get(|| async { Json(json!({"data":{}})) }))
+            .route("/html/api/platform/v1/public/offering", get(|headers: HeaderMap| async move {
+                assert!(headers.get("authorization").is_none());
+                "<html>upstream private body</html>"
+            }))
+            .route("/schema/api/platform/v1/public/offering", get(|| async { Json(json!({"data":{}})) }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let root = format!("http://{}", listener.local_addr().unwrap());
+        let task = tokio::spawn(async move { axum::serve(listener, server).await.unwrap() });
+        let client = reqwest::Client::new();
+        for (prefix, cause) in [("html","网页"), ("schema","data.models"), ("missing","HTTP 404")] {
+            let result = discover_catalog(&client, "fixture-key", &format!("{root}/v1"), Some(&format!("{root}/{prefix}"))).await.unwrap();
+            let warning = result.compatibility_warning.unwrap();
+            assert!(warning.contains(OFFERING_PATH) && warning.contains(cause), "{warning}");
+            assert!(!warning.contains("private body"));
+            assert_eq!(result.models.len(), 2);
+            assert!(!result.video_available);
+        }
+        for (prefix, cause) in [("denied","HTTP 401"), ("bad-json","JSON 格式错误"), ("bad-schema","缺少 data")] {
+            let error = discover_catalog(&client, "fixture-key", &format!("{root}/{prefix}"), None).await.err().unwrap();
+            assert!(error.contains("授权模型列表") && error.contains(cause), "{error}");
+        }
+        task.abort();
+    }
+
+    #[test]
+    fn oceanway_manual_protocol_only_overrides_codex_transport_for_entitled_text() {
+        let models = parse_models(&json!({"data":[
+            {"id":"gpt-6.2-sol","supported_protocols":[]}, {"id":"gpt-image-2"},
+            {"id":"wan-3.0"}, {"id":"custom-alias"}
+        ]})).unwrap();
+        let mut req: ApplyRequest = serde_json::from_value(json!({"apiKey":"fixture",
+            "apps":[{"appId":"codex","model":"gpt-6.2-sol"}]})).unwrap();
+        assert!(validate_selection(&req,&models).is_err());
+        req.codex_protocol = Some(CodexProtocol::Chat);
+        validate_selection(&req,&models).unwrap();
+        for id in ["gpt-image-2", "wan-3.0", "custom-alias", "not-entitled"] {
+            req.apps[0].model = id.into();
+            assert!(validate_selection(&req,&models).is_err(), "{id}");
+        }
+        req.apps[0].app_id = "claude".into();
+        req.apps[0].model = "gpt-6.2-sol".into();
+        assert!(validate_selection(&req,&models).is_err());
+    }
+
+    #[tokio::test]
     async fn custom_model_discovery_uses_the_selected_path_and_keeps_model_metadata() {
         use std::io::{Read, Write};
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -1293,6 +1483,96 @@ mod tests {
         assert_eq!(result.models[0].supported_protocols.as_ref().unwrap(), &["openai-responses"]);
         assert_eq!(result.models[1].model_type.as_deref(), Some("image"));
         assert_eq!(result.models[2].model_type.as_deref(), Some("image"));
+    }
+
+    #[test]
+    fn oceanway_custom_chat_only_catalog_prefers_responses_and_keeps_media_out() {
+        let mut models = parse_models(&json!({"data":[
+            {"id":"gpt-6.2-sol","supported_endpoint_types":["openai"]},
+            {"id":"gemini-3-pro-image-preview","supported_endpoint_types":["gemini","openai"]},
+            {"id":"gpt-image-2","supported_endpoint_types":["image-generation","openai"]},
+            {"id":"wan-3.0","supported_endpoint_types":["openai-response"]},
+            {"id":"unknown","supported_endpoint_types":["openai-response"]}
+        ]})).unwrap();
+        let mut request: ApplyRequest = serde_json::from_value(json!({
+            "apiKey":"fixture", "apps":[{"appId":"codex","model":"gpt-6.2-sol"}]
+        })).unwrap();
+        validate_selection(&request, &models).unwrap();
+        assert_eq!(selected_codex_chat_models(&request.apps[0], &models), ["gpt-6.2-sol"]);
+        for model in models.iter().filter(|row| row.id != "gpt-6.2-sol") {
+            request.apps[0].models = vec!["gpt-6.2-sol".into(),model.id.clone()];
+            assert!(validate_selection(&request, &models).is_err());
+        }
+        models.push(catalog_model("gpt-6-sol", &json!({"supported_endpoint_types":["/v1/chat/completions","/v1/responses"]})));
+        request.apps[0].models = vec!["gpt-6-sol".into(), "gpt-6.2-sol".into()];
+        validate_selection(&request, &models).unwrap();
+        assert_eq!(selected_codex_chat_models(&request.apps[0], &models), ["gpt-6.2-sol"]);
+        request.apps[0].model = "gpt-6-sol".into();
+        request.apps[0].models.clear();
+        assert!(selected_codex_chat_models(&request.apps[0], &models).is_empty());
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn oceanway_codex_chat_bridge_forwards_responses_to_the_selected_chat_endpoint() {
+        use axum::{http::HeaderMap, routing::post, Json, Router};
+        let fixture = FixtureHome::new();
+        let state = AppState::new(std::sync::Arc::new(crate::Database::memory().unwrap()));
+        let (base, upstream_task) = tauri::async_runtime::block_on(async {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base = format!("http://{}/customer/v1", listener.local_addr().unwrap());
+            let upstream = Router::new().route("/customer/v1/chat/completions", post(
+                |headers: HeaderMap, Json(body): Json<Value>| async move {
+                    assert_eq!(headers["authorization"], "Bearer fixture-key");
+                    assert_eq!(body["model"], "gpt-6.2-sol");
+                    assert!(body["messages"].as_array().unwrap().iter().any(|m| m["role"] == "user"));
+                    Json(json!({"id":"chatcmpl-fixture","object":"chat.completion","created":1,
+                        "model":"gpt-6.2-sol","choices":[{"index":0,"finish_reason":"stop",
+                        "message":{"role":"assistant","content":"fixture-reply"}}],
+                        "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}))
+                }
+            )).route("/customer/v1/responses", post(|Json(body): Json<Value>| async move {
+                assert_eq!(body["model"], "kimi-k3-1");
+                assert_eq!(body["input"], "fixture");
+                assert!(body.get("messages").is_none());
+                Json(json!({"id":"resp-fixture","object":"response","model":"kimi-k3-1",
+                    "output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"native-reply"}]}]}))
+            }));
+            let task = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+            let mut config = state.db.get_proxy_config().await.unwrap();
+            config.listen_port = 0;
+            state.db.update_proxy_config(config).await.unwrap();
+            (base, task)
+        });
+        let selection = AppSelection { app_id:"codex".into(), model:"gpt-6.2-sol".into(), models:vec!["gpt-6.2-sol".into(), "kimi-k3-1".into()] };
+        let direct = provider_for_base(&selection, "fixture-key", &base).unwrap();
+        let mut bridged = direct.clone();
+        bridged.meta = Some(crate::ProviderMeta { api_format:Some("openai_chat".into()),
+            oceanway_codex_chat_models: vec!["gpt-6.2-sol".into()], ..Default::default() });
+        save_and_switch_provider(&state, &AppType::Codex, bridged).unwrap();
+        let path = fixture.directory.path().join(".codex/config.toml");
+        let read_config = || toml::from_str::<toml::Value>(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let config = read_config();
+        let provider = &config["model_providers"][config["model_provider"].as_str().unwrap()];
+        let local = provider["base_url"].as_str().unwrap();
+        assert_ne!(local, base);
+        let auth: Value = crate::config::read_json_file(&fixture.directory.path().join(".codex/auth.json")).unwrap();
+        assert_eq!(auth["auth_mode"], "apikey");
+        assert_eq!(auth["OPENAI_API_KEY"].as_str(), provider["experimental_bearer_token"].as_str());
+        assert_ne!(auth["OPENAI_API_KEY"], "fixture-key");
+        assert_eq!(config["model"].as_str(), Some("gpt-6.2-sol"));
+        tauri::async_runtime::block_on(async {
+            for (model, expected) in [("gpt-6.2-sol","fixture-reply"), ("kimi-k3-1","native-reply")] {
+                let response = reqwest::Client::new().post(format!("{local}/responses"))
+                .timeout(Duration::from_secs(10))
+                .json(&json!({"model":model,"input":"fixture","stream":false}))
+                .send().await.unwrap().error_for_status().unwrap().json::<Value>().await.unwrap();
+                assert_eq!(response["output"][0]["content"][0]["text"], expected);
+            }
+        });
+        save_and_switch_provider(&state, &AppType::Codex, direct).unwrap();
+        assert_eq!(read_config()["model_providers"]["custom"]["base_url"].as_str(), Some(base.as_str()));
+        upstream_task.abort();
     }
 
     #[test]
@@ -1327,6 +1607,8 @@ mod tests {
             parse_models(&json!({"data":[{"id":"gpt-fixture"},{"id":"gpt-fixture"}]})).unwrap();
         assert_eq!(models.len(), 1);
         let request = ApplyRequest {
+            codex_protocol: None,
+            codex_chat_bridge: false,
             enable_video: false,
             api_key: "fixture".into(),
             close_codex_confirmed: false,

@@ -655,6 +655,9 @@ pub(crate) fn plan(
                 // compaction preference. Preserve the existing UI's OpenAI-name
                 // toggle and Codex's explicit override (including "unsupported").
                 let mut proxy_table = proxy_route_table(ROUTE_ID, base_url, false);
+                if crate::oceanway::is_codex_chat_bridge(route) {
+                    proxy_table.insert("name", toml_edit::value("Oceanway"));
+                }
                 if let Route::Custom { table, .. } = &projection.route {
                     if table.get("name").and_then(Item::as_str) == Some("OpenAI") {
                         proxy_table.insert("name", toml_edit::value("OpenAI"));
@@ -1200,7 +1203,8 @@ pub(crate) fn run_with_edits(
     // profile in the same guarded transaction as the config and catalog.
     // Existing official logins and non-file credential stores remain native.
     if auth_readable
-        && matches!(planned.auth, AuthGoal::ThirdParty)
+        && (matches!(planned.auth, AuthGoal::ThirdParty)
+            || (matches!(planned.auth, AuthGoal::KeepNative) && !auth_plan.login_on_disk))
         && codex_config_auth_store_mode(&config_text) == CodexAuthStoreMode::File
         && (auth_pre.is_none()
             || live_auth.as_ref().is_some_and(|auth| {

@@ -35,12 +35,13 @@ import {
   type ApplyResult,
 } from "@/lib/api/oceanway";
 import type { AppId } from "@/lib/api";
-import type { WebsiteConnection } from "@/lib/api/oceanway";
+import type { CodexProtocol, WebsiteConnection } from "@/lib/api/oceanway";
 import { OCEANWAY_API_BASE } from "@/config/oceanway";
 import { ModelSelection } from "./ModelSelection";
 import {
   compatibleConversationModels,
   familyModels,
+  needsCodexBridge,
   imageModels,
   recommendedModel,
   recommendedImageModel,
@@ -93,9 +94,9 @@ export function OceanwayConfigPanel({
   const [editingModels, setEditingModels] = useState<Record<string, boolean>>(
     {},
   );
-  const [otherModels, setOtherModels] = useState<Record<string, boolean>>({});
   const [editingImage, setEditingImage] = useState(false);
   const [catalog, setCatalog] = useState<ModelCatalog>();
+  const [codexProtocol, setCodexProtocol] = useState<CodexProtocol>();
   const [selected, setSelected] = useState<string[]>([]);
   const [models, setModels] = useState<Record<string, string>>({});
   const [selectedModels, setSelectedModels] = useState<
@@ -118,6 +119,9 @@ export function OceanwayConfigPanel({
   const initialized = useRef(false);
   const detectedIds = useRef<string[]>([]);
   const pictures = imageModels(catalog?.models ?? []);
+  const codexChatBridge = selected.includes("codex") &&
+    (codexProtocol ? codexProtocol === "openai-chat" :
+      needsCodexBridge(catalog?.models ?? [], selectedModels.codex ?? []));
   const officialVideo = catalog?.baseUrl === OCEANWAY_API_BASE && !!catalog.videoAvailable;
   const canReuseKey = connection?.configured &&
     baseUrl.trim().replace(/\/+$/, "") === connection.baseUrl.replace(/\/+$/, "");
@@ -185,7 +189,7 @@ export function OceanwayConfigPanel({
               previous[a.appId] ??
                 recommendedModel(
                   a.appId,
-                  compatibleConversationModels(a.appId, catalog.models),
+                  compatibleConversationModels(a.appId, catalog.models, "", codexProtocol),
                 ),
             ]),
           ),
@@ -201,6 +205,7 @@ export function OceanwayConfigPanel({
                     a.appId,
                     catalog.models,
                     models[a.appId],
+                    codexProtocol,
                   ),
                 ),
             ]),
@@ -237,10 +242,10 @@ export function OceanwayConfigPanel({
     generation.current++;
     setKey(value);
     setCatalog(undefined);
+    setCodexProtocol(undefined);
     setResult(undefined);
     setModels({});
     setSelectedModels({});
-    setOtherModels({});
     setEditingModels({});
     setImageModel("");
     setEnableVideo(false);
@@ -263,17 +268,23 @@ export function OceanwayConfigPanel({
       setBaseUrl(data.baseUrl);
       const sameConnection =
         !key.trim() && data.baseUrl === connection?.baseUrl;
-      setEnableVideo(!!(sameConnection && data.baseUrl === OCEANWAY_API_BASE &&
-        data.videoAvailable && connection?.videoEnabled));
+      const retryingCatalog = catalog?.baseUrl === data.baseUrl;
+      const restoredProtocol = retryingCatalog ? codexProtocol
+        : sameConnection ? connection?.appModels?.codex?.codexProtocol : undefined;
+      setCodexProtocol(restoredProtocol);
+      setEnableVideo(!!(data.baseUrl === OCEANWAY_API_BASE && data.videoAvailable &&
+        (retryingCatalog ? enableVideo : sameConnection && connection?.videoEnabled)));
       const selectionFor = (id: string) => {
-        const saved = sameConnection ? connection?.appModels?.[id] : undefined;
+        const saved = retryingCatalog ? { model: models[id], models: selectedModels[id] ?? [] }
+          : sameConnection ? connection?.appModels?.[id] : undefined;
         let choices = compatibleConversationModels(
           id,
           data.models,
           saved?.model,
+          restoredProtocol,
         );
         if (saved && !choices.includes(saved.model)) {
-          choices = compatibleConversationModels(id, data.models);
+          choices = compatibleConversationModels(id, data.models, "", restoredProtocol);
         }
         const selected = saved?.models.filter((model) =>
           choices.includes(model),
@@ -297,21 +308,14 @@ export function OceanwayConfigPanel({
           apps.map((a) => [a.appId, selectionFor(a.appId).models]),
         ),
       );
-      setOtherModels({});
       setEditingModels({});
       const images = imageModels(data.models);
-      const savedImages = sameConnection
-        ? connection?.allowedImageModels?.filter((id) => images.includes(id))
-        : undefined;
+      const savedImages = (retryingCatalog ? selectedImages
+        : sameConnection ? connection?.allowedImageModels : undefined)?.filter((id) => images.includes(id));
       const chosenImages = savedImages?.length ? savedImages : images;
       setSelectedImages(chosenImages);
-      setImageModel(
-        sameConnection &&
-          connection?.defaultImageModel &&
-          chosenImages.includes(connection.defaultImageModel)
-          ? connection.defaultImageModel
-          : recommendedImageModel(chosenImages),
-      );
+      const savedImage = retryingCatalog ? imageModel : sameConnection ? connection?.defaultImageModel : undefined;
+      setImageModel(savedImage && chosenImages.includes(savedImage) ? savedImage : recommendedImageModel(chosenImages));
       setEditingImage(false);
       setEditingKey(false);
       setShowKey(false);
@@ -333,6 +337,8 @@ export function OceanwayConfigPanel({
     try {
       const response = await oceanwayApi.apply({
         apiKey: key.trim(),
+        ...(selected.includes("codex") && codexProtocol ? { codexProtocol } : {}),
+        ...(codexChatBridge ? { codexChatBridge: true } : {}),
         ...(officialVideo && enableVideo ? { enableVideo: true } : {}),
         ...(closeCodexConfirmed ? { closeCodexConfirmed: true } : {}),
         baseUrl: catalog!.baseUrl,
@@ -541,7 +547,7 @@ export function OceanwayConfigPanel({
                           : "服务已连接"}
                       </h3>
                       <p role="status" className="mt-1 text-caption text-fg-3">
-                        {catalog.models.length} 个可用模型，已为你选好默认模型
+                        {catalog.models.length} 个可用模型{catalog.compatibilityWarning ? "，已保留授权模型列表" : "，已为你选好默认模型"}
                       </p>
                       <p className="mt-1 break-all text-caption text-fg-3">
                         {catalog.baseUrl}
@@ -669,6 +675,13 @@ export function OceanwayConfigPanel({
                     )}
                   </form>
                 )}
+                {catalog?.compatibilityWarning && !editingKey && (
+                  <div role="status" className="mt-3 flex flex-wrap items-center gap-2 text-caption text-warning-text">
+                    <span>{catalog.compatibilityWarning}</span>
+                    <Button type="button" variant="quiet" size="compact" disabled={!!busy}
+                      onClick={() => void check()}>重新读取模型目录</Button>
+                  </div>
+                )}
               </section>
               <section
                 aria-labelledby="oceanway-apps-label"
@@ -735,19 +748,10 @@ export function OceanwayConfigPanel({
                       app.appId,
                       catalog?.models ?? [],
                       models[app.appId],
+                      codexProtocol,
                     );
-                    const choices =
-                      app.appId !== "claude-desktop" && otherModels[app.appId]
-                        ? compatible
-                        : familyModels(app.appId, compatible);
-                    const modelChoices = [
-                      ...new Set([
-                        ...choices,
-                        ...(selectedModels[app.appId] ?? []).filter((id) =>
-                          compatible.includes(id),
-                        ),
-                      ]),
-                    ];
+                    const recommended = familyModels(app.appId, compatible);
+                    const modelChoices = [...recommended, ...compatible.filter((id) => !recommended.includes(id))];
                     return (
                       <div
                         key={app.appId}
@@ -864,14 +868,42 @@ export function OceanwayConfigPanel({
                               </div>
                             )}
                         </div>
+                        {app.appId === "codex" && codexChatBridge && (
+                          <p className="px-4 pb-3 text-caption text-fg-2">
+                            已选模型中有模型使用 Chat Completions。使用 Codex 时请保持 Oceanway Config 运行。
+                          </p>
+                        )}
                         <AgentInstallProgress appId={app.appId} />
                         {catalog && isEditing && app.configurable && (
                           <div className="space-y-2 border-t border-border bg-subtle px-4 py-3">
+                            {app.appId === "codex" && (
+                              <label className="flex flex-wrap items-center gap-2 text-caption">
+                                Codex 连接协议
+                                <select value={codexProtocol ?? "auto"} disabled={!!busy}
+                                  className="h-9 rounded-control border border-input bg-surface px-2 text-body"
+                                  onChange={(event) => {
+                                    const mode = event.target.value;
+                                    const next = mode === "openai-chat" || mode === "openai-responses" ? mode : undefined;
+                                    setCodexProtocol(next);
+                                    const choices = compatibleConversationModels("codex", catalog.models, "", next);
+                                    const kept = (selectedModels.codex ?? []).filter((id) => choices.includes(id));
+                                    setSelectedModels((current) => ({ ...current, codex: kept }));
+                                    setModels((current) => ({ ...current, codex: kept.includes(current.codex) ? current.codex : kept[0] ?? "" }));
+                                  }}>
+                                  <option value="auto">自动匹配</option>
+                                  <option value="openai-responses">手动 · Responses（/v1/responses）</option>
+                                  <option value="openai-chat">手动 · Chat Completions（/v1/chat/completions）</option>
+                                </select>
+                              </label>
+                            )}
+                            {app.appId === "codex" && codexProtocol && (
+                              <p className="text-caption text-fg-2">所选协议将用于全部已勾选的 Codex 文本模型，请按站点提供的接口选择。</p>
+                            )}
                             {missingModel && (
                               <p className="text-caption text-warning-text">
                                 {!compatible.length
                                   ? `当前站点没有可确认与 ${app.name} 兼容的文本模型。`
-                                  : `当前 Key 暂无${family ? ` ${family} 系列` : "匹配的"}默认模型，可选择其他文本模型或取消勾选。`}
+                                  : "请选择至少一个对话模型并设置默认模型。"}
                               </p>
                             )}
                             <ModelSelection
@@ -885,6 +917,7 @@ export function OceanwayConfigPanel({
                                   app.appId,
                                   catalog.models,
                                   primary,
+                                  codexProtocol,
                                 );
                                 const compatibleList = list.filter((id) =>
                                   supported.includes(id),
@@ -902,26 +935,6 @@ export function OceanwayConfigPanel({
                             <p className="text-caption text-fg-3">
                               配好后，可在 {app.name} 里切换已选模型。
                             </p>
-                            {app.appId !== "claude-desktop" &&
-                              familyModels(app.appId, compatible).length <
-                                compatible.length && (
-                                <button
-                                  type="button"
-                                  disabled={!!busy}
-                                  aria-pressed={!!otherModels[app.appId]}
-                                  className="text-caption text-action-text hover:underline focus-visible:underline"
-                                  onClick={() =>
-                                    setOtherModels((s) => ({
-                                      ...s,
-                                      [app.appId]: !s[app.appId],
-                                    }))
-                                  }
-                                >
-                                  {otherModels[app.appId]
-                                    ? "只看推荐系列"
-                                    : "选择其他系列模型"}
-                                </button>
-                              )}
                           </div>
                         )}
                       </div>

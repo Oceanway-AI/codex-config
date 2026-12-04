@@ -15,9 +15,11 @@ use tokio::sync::RwLock;
 /// Codex Official requests carry the selected account's native Authorization
 /// header. Reusing that request against another account card would cross the
 /// account boundary, so these cards must never participate in provider retry.
+/// The single-site Oceanway Chat bridge must likewise stay on its selected site.
 pub(crate) fn provider_supports_failover(app_type: &str, provider: &Provider) -> bool {
     app_type != AppType::Codex.as_str()
-        || !crate::proxy::providers::is_codex_official_provider(provider)
+        || (!crate::proxy::providers::is_codex_official_provider(provider)
+            && !crate::oceanway::is_codex_chat_bridge(provider))
 }
 
 /// 供应商路由器
@@ -79,9 +81,7 @@ impl ProviderRouter {
                 .as_ref()
                 .is_some_and(|provider| !provider_supports_failover(app_type, provider))
         {
-            // A selected Codex Official account is an explicit account choice.
-            // Keep it as a single route even if an old failover setting remains
-            // enabled; retrying would reuse its inbound token for another card.
+            // Honor the explicitly selected site or account even with a stale queue.
             total_providers = 1;
             result.push(current_provider.expect("checked above"));
         } else if auto_failover_enabled {
