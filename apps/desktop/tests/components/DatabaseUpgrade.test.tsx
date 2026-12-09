@@ -26,7 +26,7 @@ describe("Oceanway database recovery", () => {
     fireEvent.click(screen.getByRole("button", { name: "打开发布页" }));
     await waitFor(() =>
       expect(mocks.invoke).toHaveBeenCalledWith("open_external", {
-        url: "https://github.com/Oceanway-AI/codex-config/releases",
+        url: "https://console.oceanway.tech/docs/get-started/#download",
       }),
     );
     expect(mocks.invoke).toHaveBeenCalledTimes(1);

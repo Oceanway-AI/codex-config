@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for a published Oceanway Config release every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+Persistent=true
+Unit=oceanway-config-updates.service
+
+[Install]
+WantedBy=timers.target

@@ -20,6 +20,7 @@ import {
   Layers,
   LayoutGrid,
   Route,
+  RefreshCw,
   Server,
   Settings,
   SlidersHorizontal,
@@ -85,6 +86,7 @@ export function Sidebar(props: SidebarProps) {
   const { collapsed, toggle } = useSidebarCollapsed(navRef);
   const { view } = props;
   const inSettings = view === "settings";
+  const { hasUpdate, installState } = useUpdate();
 
   return (
     <nav
@@ -129,6 +131,25 @@ export function Sidebar(props: SidebarProps) {
       ) : (
         <MainDirectory {...props} collapsed={collapsed} />
       )}
+      <div className="shrink-0 border-t border-border py-2">
+        <NavItem
+          collapsed={collapsed}
+          selected={view === "updates"}
+          icon={RefreshCw}
+          label="软件更新"
+          title={
+            installState !== "idle"
+              ? "软件正在更新"
+              : hasUpdate
+                ? "软件更新：发现新版本"
+                : "软件更新"
+          }
+          dot={hasUpdate}
+          dotTone="success"
+          endDot
+          onClick={() => props.onSelectPage("updates")}
+        />
+      </div>
     </nav>
   );
 }
@@ -248,7 +269,6 @@ function MainDirectory({
   const { t, i18n } = useTranslation();
   const { moneyShort } = useMoneyFormat();
   const { data: settings } = useSettingsQuery();
-  const { hasUpdate } = useUpdate();
   const {
     appStatus,
     todayCost,
@@ -473,9 +493,7 @@ function MainDirectory({
           selected={false}
           icon={Settings}
           label={t("nav.settings")}
-          title={hasUpdate ? t("nav.settingsHasUpdate") : t("nav.settings")}
-          dot={hasUpdate}
-          dotTone="success"
+          title={t("nav.settings")}
           onClick={() => onSelectPage("settings")}
         />
       </div>
@@ -856,7 +874,6 @@ function SettingsDirectory({
   onExitSettings,
 }: DirectoryProps) {
   const { t } = useTranslation();
-  const { hasUpdate } = useUpdate();
   const { data: version } = useQuery({
     queryKey: ["app-version"],
     queryFn: () => getVersion(),
@@ -902,14 +919,6 @@ function SettingsDirectory({
             selected={settingsSection === section}
             icon={icon}
             label={t(`settings.sections.${section}`)}
-            dot={section === "about" && hasUpdate}
-            dotTone="success"
-            endDot
-            title={
-              section === "about" && hasUpdate
-                ? t("nav.settingsHasUpdate")
-                : undefined
-            }
             onClick={() => onSelectSettingsSection(section)}
           />
         ))}

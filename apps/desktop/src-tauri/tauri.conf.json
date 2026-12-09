@@ -74,7 +74,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdGRTRDMDU5OTYzODNBRTMKUldUak9qaVdXY0RrZnpmTlFGYmdoYUhvVHhyc1hPZERmeHl1bC9Kb0kwRnhqQlE4SXZsYTJYNisK",
       "endpoints": [
-        "https://github.com/Oceanway-AI/codex-config/releases/latest/download/latest.json"
+        "https://console.oceanway.tech/docs/get-started/downloads/updates/latest.json"
       ],
       "windows": {
         "installMode": "passive"

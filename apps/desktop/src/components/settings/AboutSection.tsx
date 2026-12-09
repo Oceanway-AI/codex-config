@@ -1,27 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  Download,
-  Github,
-  Globe,
-  Info,
-  Loader2,
-  RefreshCw,
-} from "lucide-react";
+import { Github, Globe, Info, Loader2 } from "lucide-react";
 import { getVersion } from "@tauri-apps/api/app";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { settingsApi } from "@/lib/api";
 import { toast } from "@/lib/toast";
-import { useUpdate } from "@/contexts/UpdateContext";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { UpdatePanel } from "@/components/updates/UpdateControls";
 import oceanwayLogo from "@/assets/oceanway/oceanway-ai-app-blue.svg";
 import { OCEANWAY_WEBSITE } from "@/config/oceanway";
 
@@ -37,27 +22,6 @@ let appVersionCache: string | null = null;
 /** Oceanway information within the existing CC Switch settings layout. */
 export function AboutSection({ isPortable }: AboutSectionProps) {
   const { t } = useTranslation();
-  const {
-    hasUpdate,
-    updateInfo,
-    isChecking,
-    hasChecked,
-    error,
-    checkUpdate,
-    installState,
-    downloadProgress,
-    installUpdate,
-  } = useUpdate();
-  const [confirmUpdate, setConfirmUpdate] = useState(false);
-  const isInstalling = installState !== "idle";
-  const percent = downloadProgress.total
-    ? Math.min(
-        100,
-        Math.round(
-          (downloadProgress.downloaded / downloadProgress.total) * 100,
-        ),
-      )
-    : undefined;
   const [version, setVersion] = useState<string | null>(() => appVersionCache);
   const [isLoadingVersion, setIsLoadingVersion] = useState(
     () => appVersionCache === null,
@@ -131,115 +95,7 @@ export function AboutSection({ isPortable }: AboutSectionProps) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 px-5 py-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="neutral"
-            size="compact"
-            disabled={isChecking || isInstalling}
-            onClick={() => void checkUpdate().catch(() => {})}
-          >
-            {isChecking ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="size-3.5" />
-            )}
-            {isChecking ? "正在检查更新" : "检查更新"}
-          </Button>
-          {hasUpdate && updateInfo && !isPortable && (
-            <Button
-              type="button"
-              size="compact"
-              disabled={isChecking || isInstalling}
-              onClick={() => setConfirmUpdate(true)}
-            >
-              <Download className="size-3.5" />
-              {isInstalling ? "正在更新" : "下载并安装"}
-            </Button>
-          )}
-          {(isPortable || error) && (
-            <Button
-              type="button"
-              variant="neutral"
-              size="compact"
-              onClick={() =>
-                void openLink(`${OCEANWAY_REPOSITORY}/releases/latest`)
-              }
-            >
-              打开下载页面
-            </Button>
-          )}
-        </div>
-        <div role="status" aria-live="polite" className="text-body text-fg-2">
-          {isChecking
-            ? "正在连接更新服务…"
-            : hasUpdate && updateInfo
-              ? `发现新版本 v${updateInfo.availableVersion}`
-              : hasChecked && !error
-                ? "当前已是最新版本"
-                : null}
-          {installState === "downloading" && (
-            <div className="mt-2 flex flex-col gap-2">
-              <span>
-                正在下载{" "}
-                {percent === undefined
-                  ? `${(downloadProgress.downloaded / 1024 / 1024).toFixed(1)} MB`
-                  : `${percent}%`}
-              </span>
-              <progress
-                aria-label="更新下载进度"
-                max={100}
-                value={percent}
-                className="h-2 w-full"
-              />
-            </div>
-          )}
-          {installState === "installing" && <p>正在安装更新，请稍候…</p>}
-          {installState === "restarting" && <p>更新已安装，正在重启应用…</p>}
-        </div>
-        {isPortable && (
-          <p className="text-caption text-fg-2">
-            便携版请下载新版本后手动更新。
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="text-body text-destructive">
-            更新失败。{error} 可重新检查更新或打开下载页面。
-          </p>
-        )}
-        {hasUpdate && updateInfo?.notes && (
-          <div className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-body text-fg-2">
-            {updateInfo.notes}
-          </div>
-        )}
-        <Dialog open={confirmUpdate} onOpenChange={setConfirmUpdate}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                安装 v{updateInfo?.availableVersion} 并重启
-              </DialogTitle>
-              <DialogDescription>
-                安装完成后 Oceanway Config 将重启。请先保存正在编辑的内容。
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="neutral" onClick={() => setConfirmUpdate(false)}>
-                取消
-              </Button>
-              <Button
-                disabled={isInstalling || isChecking || !hasUpdate}
-                onClick={() => {
-                  setConfirmUpdate(false);
-                  void installUpdate();
-                }}
-              >
-                确认更新
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+      <UpdatePanel isPortable={isPortable} />
 
       <div className="space-y-2 px-5 py-4 text-body">
         <p className="text-fg-1">
