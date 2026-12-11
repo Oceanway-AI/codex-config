@@ -130,6 +130,20 @@ beforeEach(() => {
 });
 
 describe("Oceanway guided configuration", () => {
+  it("loads the basic catalog for text and reads extended capabilities on demand", async () => {
+    const user = userEvent.setup();
+    const data = { baseUrl: "https://console.oceanway.tech/v1", checkedAt: "fixture", models };
+    vi.mocked(oceanwayApi.checkKey)
+      .mockResolvedValueOnce({ ...data, canLoadCapabilities: true })
+      .mockResolvedValueOnce({ ...data, videoAvailable: true });
+    mount("codex");
+    await connect(user);
+    expect(oceanwayApi.checkKey).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "一键配置" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "获取完整模型能力" }));
+    expect(oceanwayApi.checkKey).toHaveBeenLastCalledWith("fixture-key", data.baseUrl, true);
+    expect(await screen.findByRole("checkbox", { name: /启用视频生成/ })).not.toBeChecked();
+  });
   it("keeps the catalog usable and preserves a manual Codex protocol on retry", async () => {
     const user = userEvent.setup();
     const warning = "读取模型兼容信息（GET /api/platform/v1/public/offering）：HTTP 502";
