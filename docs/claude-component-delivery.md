@@ -6,6 +6,14 @@ Windows 写入 `%LOCALAPPDATA%/Claude-3p/claude-code/<version>/<sha256前12位>/
 
 客户端仅向 Oceanway 下载，先验证压缩文件大小和 SHA256，再解压至临时目录并整体落盘。完整缓存可离线复用。界面显示进度、取消、失败及重试。Desktop 升级后重新读本机清单，不把终端 CLI 的版本用作 Desktop 版本。
 
+## 用户操作
+
+- 未安装 Desktop：在 Oceanway 下载并完成系统安装，点击检测安装结果，软件自动准备启动组件；随后配置 API 并打开 Desktop。
+- 已安装 Desktop：直接选择 Desktop 配置 API。软件识别已安装版本并自动补齐组件，完整组件直接复用。无需先安装终端版 Claude Code。
+- 单独使用 Claude Code：选择 Claude Code 下载并安装，已有可用版本直接配置。终端安装包与 Desktop 内的组件各自匹配版本。
+
+自动准备组件需要包含本修复的 Oceanway Config。只更新服务器安装文件不会给旧版 Config 增加组件检查步骤。首次下载显示进度；遇到失败在当前页面重试。进入 Desktop 后的欢迎页和工作目录授权按应用指引确认。
+
 ## 下载服务
 
 服务器 `root@ow-main`，目录 `/opt/oceanway-agent-downloads`。组件地址为 `https://api.ocean-way.top/downloads/agents/claude-runtime/<version>/<platform>/<filename>`。

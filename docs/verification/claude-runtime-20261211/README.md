@@ -20,6 +20,10 @@
 
 下载服务器当前批次 `/opt/oceanway-agent-downloads/published/20261211-claude-runtime`，上一批 `/opt/oceanway-agent-downloads/published/20261103-1`。终端四平台改为 stable 2.1.332，其他应用安装包保留。操作与复跑见 [运行说明](../../claude-component-delivery.md)。
 
-首轮 CI `48755188734` 的 Mac ARM64 全部通过，包含 3585 项前端测试、原生回归、真实组件执行、官方 bundle 签名核验、缓存复用及 Config 安装包构建。Windows 原生 Oceanway 测试 190 项通过，组件已执行到复用检查，但 Python 使用 cp1252 解码 Rust 的 UTF-8 中文进度日志失败；验证脚本已显式采用 UTF-8，后续运行复验。Mac Intel 接续原生检查。
+首轮 CI `48755188734` 的 Mac ARM64 全部通过，包含 3585 项前端测试、原生回归、真实组件执行、官方 bundle 签名核验、缓存复用及 Config 安装包构建。Mac Intel 也已完成全部功能测试、真实组件启动、签名和复用；其后续打包因验证脚本修正而取消，让修正提交接续。Windows 原生 Oceanway 测试 190 项通过，组件已执行到复用检查，但 Python 使用 cp1252 解码 Rust 的 UTF-8 中文进度日志失败。原始结果见 `ci-first-run.json`。
+
+提交 `8e38e89a161f74823c4b544b366306d325720695` 明确使用 UTF-8。复验运行 `48759655780` 中，Windows 和 Mac ARM64 全部功能测试及真实组件启动/复用检查已通过，进入安装包构建；Mac Intel 正在原生编译与检查。采集时状态见 `ci-retry.json`，未完成的平台步骤不计作通过。该提交未更改产品 Rust/前端源码。
+
+2026-12-11 10:14 UTC 再次关闭客户端 HTTP 代理核对公开入口：终端清单 200，四平台版本 2.1.332；Desktop 压缩组件 Range 请求 206，地址保持 Oceanway，无官方源跳转。见 `download-service.json`。Docs 已采用 PRD v1.9、FS v1.11，提交 `1c0a8ea12b1c9351533a917ee609134f6c4cc3fc`；后续执行记录沿 PROC-CFG-005 更新。
 
 当前未发布新的 Oceanway Config 安装包。既有 Desktop 官方账号数据未改写；测试窗口及其子进程单独关闭。测试目录删除被自动审批策略拦截，原始临时文件仍在任务制品目录。
