@@ -4,8 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { exit } from "@tauri-apps/plugin-process";
 import { Database, ExternalLink, FolderOpen, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-const RELEASES_URL = "https://github.com/Oceanway-AI/codex-config/releases";
+import { OCEANWAY_DOWNLOAD_PAGE } from "@/config/oceanway";
 
 interface DatabaseUpgradeProps {
   payload: {
@@ -32,7 +31,7 @@ export function DatabaseUpgrade({ payload }: DatabaseUpgradeProps) {
     setErrorMsg(null);
     try {
       if (action === "releases") {
-        await invoke("open_external", { url: RELEASES_URL });
+        await invoke("open_external", { url: OCEANWAY_DOWNLOAD_PAGE });
       } else if (action === "folder") {
         await invoke("open_app_config_folder");
       } else {

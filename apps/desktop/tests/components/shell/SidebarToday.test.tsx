@@ -28,7 +28,7 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("@/contexts/UpdateContext", () => ({
-  useUpdate: () => ({ hasUpdate: false, updateInfo: null }),
+  useUpdate: () => ({ hasUpdate: false, updateInfo: null, installState: "idle" }),
 }));
 
 vi.mock("@/hooks/useSidebarStatus", () => ({
@@ -180,6 +180,16 @@ describe("Oceanway simple navigation", () => {
     expect(onSelectPage).toHaveBeenCalledWith("mcp");
     await user.click(advanced);
     expect(screen.queryByRole("button", { name: "MCP" })).toBeNull();
+  });
+
+  it.each(["connection", "settings", "updates"] as const)("keeps software updates directly accessible from %s", async (view) => {
+    const onSelectPage = vi.fn();
+    renderSidebar({}, { view, visibleApps, onSelectPage });
+    const update = screen.getByRole("button", { name: "软件更新" });
+    expect(update).toBeVisible();
+    if (view === "updates") expect(update).toHaveAttribute("aria-current", "page");
+    await userEvent.click(update);
+    expect(onSelectPage).toHaveBeenCalledWith("updates");
   });
 
   it("keeps every app visible while marking the active app", () => {

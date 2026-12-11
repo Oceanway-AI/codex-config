@@ -1,0 +1,17 @@
+[Unit]
+Description=Mirror signed Oceanway Config releases
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=oceanway-updates
+Group=oceanway-updates
+ExecStart=/usr/bin/python3 /usr/local/lib/oceanway-config-updates/sync-release.py --root /var/lib/oceanway-config-updates --public-key /usr/local/lib/oceanway-config-updates/update.pub
+TimeoutStartSec=15min
+UMask=0022
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/oceanway-config-updates

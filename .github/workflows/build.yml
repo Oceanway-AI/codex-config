@@ -23,6 +23,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-update-mirror:
+    name: Verify update distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test release validation and atomic publication
+        run: python3 scripts/updates/test_sync_release.py -v
   build:
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
