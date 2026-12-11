@@ -1,0 +1,11 @@
+✔ CFG-A63: complete platform map uses immutable versioned release URLs (2.575083ms)
+✔ CFG-A63: refuses missing platforms or unsigned artifacts (1.107792ms)
+✔ CFG-A63: rejects empty packages, malformed signatures and prereleases (1.089708ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 51.992875
