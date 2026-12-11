@@ -27,6 +27,15 @@
     }
   },
   {
+    "profile": "isolated-mac-intel",
+    "component_dir": "claude-code/2.1.335/9ad37478a307",
+    "verified": "9ad37478a307f8a578b87cd94fe931d49d49652f8e19f948d91dd81cfac52360",
+    "payload": {
+      "sha256": "1e945d853956f554553581e0bf05ba171faa872304297288b4f31fcf134f8126",
+      "size": 418374480
+    }
+  },
+  {
     "source": "desktop-18.35363.2.asar",
     "sha256": "7a0c69b5f22e9cd689c980bc5dc2b236d73f89f403ee68530074b90b46803748",
     "size": 117571824

@@ -24,18 +24,18 @@ def run(pin_path, target):
                    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC='1')
         command = ['cargo', 'run', '--locked', '--quiet', '--manifest-path', str(manifest),
                    '--bin', 'prepare-runtime', '--', str(pin_path), target, str(root / 'desktop-data')]
-        first = subprocess.run(command, env=env, check=True, text=True, capture_output=True, timeout=1800)
+        first = subprocess.run(command, env=env, check=True, encoding='utf-8', capture_output=True, timeout=1800)
         binary = Path(first.stdout.strip().splitlines()[-1])
         if not binary.is_relative_to(root) or not binary.is_file():
             raise AssertionError('Component path is outside the isolated directory')
-        version = subprocess.check_output([str(binary), '--version'], env=env, text=True, timeout=30).strip()
+        version = subprocess.check_output([str(binary), '--version'], env=env, encoding='utf-8', timeout=30).strip()
         if not version.startswith(pin['version'] + ' '):
             raise AssertionError(f'Unexpected version: {version}')
         if target.startswith('darwin-'):
             subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(binary.parents[2])],
                            check=True, capture_output=True, timeout=30)
         before = binary.stat().st_mtime_ns
-        second = subprocess.run(command, env=env, check=True, text=True, capture_output=True, timeout=180)
+        second = subprocess.run(command, env=env, check=True, encoding='utf-8', capture_output=True, timeout=180)
         if '"stage":"downloading"' in second.stderr or binary.stat().st_mtime_ns != before:
             raise AssertionError('Complete component was downloaded or rewritten on reuse')
         with binary.open('rb') as source:

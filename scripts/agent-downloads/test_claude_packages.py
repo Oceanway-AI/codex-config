@@ -55,10 +55,13 @@ class ClaudePackages(unittest.TestCase):
             self.assertEqual(len(json.loads((root/'current/manifest.json').read_text())['packages']),5)
             publish(root,staging,'two')
             self.assertEqual((root/'current').resolve(),published/'two')
+            # Published files are hardlinked; corrupt a new staging inode.
+            (staging/rows[0]['filename']).unlink()
             (staging/rows[0]['filename']).write_bytes(b'corrupt')
             with self.assertRaises(ValueError):
                 publish(root,staging,'bad')
             self.assertEqual((root/'current').resolve(),published/'two')
+            self.assertEqual((root/'current'/rows[0]['filename']).read_bytes(),sync.TARGETS[0].encode())
 
 
 if __name__ == '__main__':

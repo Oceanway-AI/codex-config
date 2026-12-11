@@ -5,7 +5,7 @@
 ## 已执行
 
 - 读取两代未修改的真实 Desktop ASAR：镜像安装包 4.4212.0 固定组件 2.1.309；本机 18.35363.2 固定组件 2.1.335。四种平台清单、Mac bundle 和 SHA256 见 harness fixtures；ASAR 原件不入库。
-- 实际生产 Rust core 从 Oceanway 下载、校验并安装两个 Windows 版本，以及 Mac ARM bundle。Windows 两代组件目录、验证标记和解压后摘要见 `runtime-results.json`。Mac 解包验证不等于 Mac GUI 验收。
+- 实际生产 Rust core 从 Oceanway 下载、校验并安装两个 Windows 版本，以及 Mac ARM/Intel bundle。组件目录、验证标记和解压后摘要见 `runtime-results.json`。
 - Windows Desktop 18.35363.2 的原文件复制到任务目录，独立 LOCALAPPDATA、配置和临时网关。真实 GUI 从欢迎页 Continue 进入 Code，发送一次无工具请求，收到 `OCEANWAY_DESKTOP_RUNTIME_OK`。日志确认宿主使用预置的 `2.1.335/b4d854cb6e07/claude.exe` 并完成启动，见 `desktop-runtime-recognition.log`。使用 loopback Messages 夹具验证组件和协议，不记作真实 Oceanway 模型推理。
 - Windows 终端 stable 2.1.332 完整包经 Oceanway 直连下载（禁用客户端 HTTP 代理），403083424 字节，SHA256 `e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320`；Authenticode Valid，签名主体 Anthropic, PBC。隔离进程 PATH 无 Node/Git，Messages 夹具回复成功，见 `cli-result.json`。
 - Rust core 10/10 PASS：读版本、架构、校验、原子落盘、原数据保留、损坏恢复、离线复用、取消停滞连接、不跟随海外重定向。依赖直接版本已对齐主应用 Cargo.lock，独立 harness 不替代完整 Tauri 编译。
@@ -20,4 +20,6 @@
 
 下载服务器当前批次 `/opt/oceanway-agent-downloads/published/20261211-claude-runtime`，上一批 `/opt/oceanway-agent-downloads/published/20261103-1`。终端四平台改为 stable 2.1.332，其他应用安装包保留。操作与复跑见 [运行说明](../../claude-component-delivery.md)。
 
-完整 Windows/Mac 原生应用编译、Mac 真机组件执行及签名核验由本 PR 的三平台 CI 接续，结果回填本记录。当前未发布新的 Oceanway Config 安装包。既有 Desktop 官方账号数据未改写；测试窗口及其子进程单独关闭。
+首轮 CI `48755188734` 的 Mac ARM64 全部通过，包含 3585 项前端测试、原生回归、真实组件执行、官方 bundle 签名核验、缓存复用及 Config 安装包构建。Windows 原生 Oceanway 测试 190 项通过，组件已执行到复用检查，但 Python 使用 cp1252 解码 Rust 的 UTF-8 中文进度日志失败；验证脚本已显式采用 UTF-8，后续运行复验。Mac Intel 接续原生检查。
+
+当前未发布新的 Oceanway Config 安装包。既有 Desktop 官方账号数据未改写；测试窗口及其子进程单独关闭。测试目录删除被自动审批策略拦截，原始临时文件仍在任务制品目录。
