@@ -1,0 +1,9 @@
+{
+  "exit": 0,
+  "stderr": "",
+  "node_on_path": false,
+  "git_on_path": false,
+  "is_error": false,
+  "result": "OCEANWAY_RUNTIME_OK",
+  "transport": "isolated loopback Messages API fixture; no live model charge"
+}

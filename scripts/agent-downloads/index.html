@@ -22,7 +22,7 @@
 <p>完整离线安装包，由 Oceanway 服务器提供。先选你的系统，再下载要使用的应用。</p>
 <label for="platform">你的电脑</label>
 <select id="platform">
-  <option value="windows">Windows x64</option>
+  <option value="windows">Windows</option>
   <option value="macos">Mac</option>
   <option value="all">查看全部</option>
 </select>
@@ -53,7 +53,7 @@ function render() {
     for (const item of matches) {
       const row = document.createElement('div'); row.className = 'package';
       const meta = document.createElement('p'); meta.className = 'meta';
-      const label = item.platform === 'windows' ? 'Windows x64' : item.architecture === 'universal' ? 'Mac · Apple 芯片 / Intel 通用' : item.architecture === 'arm64' ? 'Mac · Apple 芯片（M 系列）' : 'Mac · Intel 芯片';
+      const label = item.platform === 'windows' ? (item.architecture === 'arm64' ? 'Windows ARM64' : 'Windows x64') : item.architecture === 'universal' ? 'Mac · Apple 芯片 / Intel 通用' : item.architecture === 'arm64' ? 'Mac · Apple 芯片（M 系列）' : 'Mac · Intel 芯片';
       meta.textContent = `${label} · ${item.version} · ${(item.size / 1024 / 1024).toFixed(0)} MB${item.minimumOS ? ' · ' + item.minimumOS : ''}`;
       const link = document.createElement('a'); link.className = 'download'; link.href = item.filename; link.textContent = `下载 ${label}`; link.download = item.filename;
       if (item.install === 'native-binary') {

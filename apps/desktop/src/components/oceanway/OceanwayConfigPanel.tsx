@@ -51,6 +51,7 @@ import {
   AgentInstallProgress,
   useAgentInstaller,
 } from "./AgentInstallProgress";
+import { ClaudeDesktopRuntime } from "./ClaudeDesktopRuntime";
 
 const errorText = (e: unknown) =>
   e instanceof Error
@@ -874,6 +875,7 @@ export function OceanwayConfigPanel({
                           </p>
                         )}
                         <AgentInstallProgress appId={app.appId} />
+                        {app.appId === "claude-desktop" && <ClaudeDesktopRuntime />}
                         {catalog && isEditing && app.configurable && (
                           <div className="space-y-2 border-t border-border bg-subtle px-4 py-3">
                             {app.appId === "codex" && (
@@ -1048,6 +1050,7 @@ export function OceanwayConfigPanel({
               <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
                 {result.results.map((item) => (
                   <div key={item.appId} className="p-5">
+                    {item.appId === "claude-desktop" && <ClaudeDesktopRuntime />}
                     <div className="flex flex-wrap items-center gap-3">
                       <AppGlyph app={item.appId as AppId} size={28} />
                       <div className="min-w-0 flex-1">
