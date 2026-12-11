@@ -1,0 +1,26 @@
+   Compiling oceanway-image-service-tests v0.1.0 (/Users/wangzihao/.codex/worktrees/image-preview-recovery-20261211/codex-config/apps/desktop/src-tauri/src/oceanway_images/test-harness)
+warning: unused import: `provider::image_model_id`
+  --> ../mod.rs:19:16
+   |
+19 | pub(crate) use provider::image_model_id;
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `response_entry_image` is never used
+    --> ../image_api.rs:2433:4
+     |
+2433 | fn response_entry_image(entry: &Value, started: Instant) -> Result<Vec<u8>, Failure> {
+     |    ^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `oceanway-image-service-tests` (lib) generated 2 warnings (run `cargo fix --lib -p oceanway-image-service-tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.74s
+     Running tests/preview_recovery.rs (/Volumes/MacData/DevCache/cargo-intermediate/d7/974b1cc0d30fe6/debug/deps/preview_recovery-c25edd29092ef42d)
+
+running 2 tests
+test extra_outputs_have_previews_and_changed_files_never_repost ... ok
+test completed_batch_returns_every_preview_and_reopens_without_provider_access ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.33s

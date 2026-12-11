@@ -1,0 +1,201 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling pin-project-lite v0.2.17
+   Compiling futures-core v0.3.34
+   Compiling stable_deref_trait v1.2.1
+   Compiling bytes v1.12.1
+   Compiling itoa v1.0.18
+   Compiling futures-sink v0.3.34
+   Compiling memchr v2.8.3
+   Compiling serde_core v1.0.229
+   Compiling futures-channel v0.3.34
+   Compiling shlex v2.0.1
+   Compiling slab v0.4.12
+   Compiling futures-task v0.3.34
+   Compiling find-msvc-tools v0.1.15
+   Compiling futures-io v0.3.34
+   Compiling litemap v0.8.3
+   Compiling once_cell v1.21.4
+   Compiling writeable v0.6.4
+   Compiling cc v1.10.0
+   Compiling utf_types v1.0.0
+   Compiling smallvec v1.16.4
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling autocfg v1.5.1
+   Compiling utf8_iter v1.1.0
+   Compiling zmij v1.0.23
+   Compiling http v1.5.0
+   Compiling num-traits v0.2.19
+   Compiling bitflags v2.13.2
+   Compiling zeroize v1.9.1
+   Compiling version_check v0.9.5
+   Compiling serde v1.0.229
+   Compiling percent-encoding v2.3.2
+   Compiling generic-array v0.14.7
+   Compiling ring v0.17.14
+   Compiling rustls-pki-types v1.15.1
+   Compiling http-body v1.1.0
+   Compiling errno v0.3.14
+   Compiling signal-hook-registry v1.4.8
+   Compiling mio v1.2.4
+   Compiling socket2 v0.6.5
+   Compiling getrandom v0.2.17
+   Compiling tracing-core v0.1.36
+   Compiling simd-adler32 v0.3.10
+   Compiling httparse v1.10.1
+   Compiling untrusted v0.9.0
+   Compiling syn v3.0.9
+   Compiling syn v2.0.119
+   Compiling strsim v0.11.1
+   Compiling typenum v1.20.1
+   Compiling try-lock v0.2.5
+   Compiling serde_json v1.0.154
+   Compiling cfg_aliases v0.2.2
+   Compiling adler2 v2.0.1
+   Compiling ident_case v1.0.1
+   Compiling tower-service v0.3.3
+   Compiling rustls v0.23.46
+   Compiling crc32fast v1.5.3
+   Compiling synstructure v0.14.0
+   Compiling darling_core v0.24.1
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling zerofrom v0.1.8
+   Compiling displaydoc v0.2.7
+   Compiling tokio-macros v2.7.2
+   Compiling futures-macro v0.3.34
+   Compiling tracing-attributes v0.1.31
+   Compiling serde_derive v1.0.229
+   Compiling tokio v1.54.1
+   Compiling futures-util v0.3.34
+   Compiling tracing v0.1.44
+   Compiling rustls-webpki v0.103.16
+   Compiling nix v0.31.3
+   Compiling want v0.3.2
+   Compiling form_urlencoded v1.2.2
+   Compiling subtle v2.6.1
+   Compiling unicase v2.10.0
+   Compiling atomic-waker v1.1.2
+   Compiling getrandom v0.4.3
+   Compiling ref-cast v1.0.27
+   Compiling mime_guess v2.0.5
+   Compiling yoke v0.8.4
+   Compiling futures-executor v0.3.34
+   Compiling darling_macro v0.24.1
+   Compiling ref-cast-impl v1.0.27
+   Compiling serde_derive_internals v0.30.0
+   Compiling miniz_oxide v0.9.1
+   Compiling sync_wrapper v1.0.2
+   Compiling equivalent v1.0.3
+   Compiling ipnet v2.12.2
+   Compiling hyper v1.12.0
+   Compiling tower-layer v0.3.3
+   Compiling hashbrown v0.17.1
+   Compiling thiserror v2.0.21
+   Compiling base64 v0.23.1
+   Compiling tower v0.5.3
+   Compiling hyper-util v0.1.21
+   Compiling indexmap v2.14.2
+   Compiling flate2 v1.1.10
+   Compiling schemars_derive v1.2.3
+   Compiling tokio-rustls v0.26.6
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling chrono v0.4.45
+   Compiling darling v0.24.1
+   Compiling futures v0.3.34
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling thiserror-impl v2.0.21
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling webpki-roots v1.0.11
+   Compiling dyn-clone v1.0.20
+   Compiling quick-error v2.0.1
+   Compiling ryu v1.0.23
+   Compiling pxfm v0.1.30
+   Compiling zune-core v0.5.3
+   Compiling mime v0.3.17
+   Compiling rmcp v3.4.1
+   Compiling byteorder-lite v0.1.0
+   Compiling zune-jpeg v0.5.15
+   Compiling image-webp v0.2.4
+   Compiling schemars v1.2.3
+   Compiling serde_urlencoded v0.7.1
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.4.0
+   Compiling moxcms v0.8.1
+   Compiling icu_locale_core v2.4.0
+   Compiling hyper-rustls v0.27.10
+   Compiling png v0.18.1
+   Compiling process-wrap v10.0.1
+   Compiling icu_provider v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling rmcp-macros v3.8.0
+   Compiling digest v0.10.7
+   Compiling uuid v1.29.0
+   Compiling tokio-util v0.7.20
+   Compiling tokio-stream v0.1.19
+   Compiling cpufeatures v0.2.17
+   Compiling http-body-util v0.1.5
+   Compiling pastey v0.2.3
+   Compiling base64 v0.22.1
+   Compiling log v0.4.35
+   Compiling bytemuck v1.25.2
+   Compiling sha2 v0.10.9
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling url v2.5.8
+   Compiling tower-http v0.6.11
+   Compiling image v0.25.10
+   Compiling reqwest v0.12.28
+   Compiling oceanway-image-service-tests v0.1.0 (/Users/wangzihao/.codex/worktrees/image-preview-recovery-20261211/codex-config/apps/desktop/src-tauri/src/oceanway_images/test-harness)
+warning: unused import: `provider::image_model_id`
+  --> ../mod.rs:19:16
+   |
+19 | pub(crate) use provider::image_model_id;
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `response_entry_image` is never used
+    --> ../image_api.rs:2429:4
+     |
+2429 | fn response_entry_image(entry: &Value, started: Instant) -> Result<Vec<u8>, Failure> {
+     |    ^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `oceanway-image-service-tests` (lib) generated 2 warnings (run `cargo fix --lib -p oceanway-image-service-tests` to apply 1 suggestion)
+warning: unused import: `Instant`
+  --> tests/preview_recovery.rs:13:22
+   |
+13 |     time::{Duration, Instant},
+   |                      ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0521]: borrowed data escapes outside of function
+   --> tests/preview_recovery.rs:109:5
+    |
+108 | fn call(name: &str, args: Value) -> CallToolRequestParams {
+    |         ----  - let's call the lifetime of this reference `'1`
+    |         |
+    |         `name` is a reference that is only valid in the function body
+109 |     CallToolRequestParams::new(name).with_arguments(args.as_object().unwrap().clone())
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     |
+    |     `name` escapes the function body here
+    |     argument requires that `'1` must outlive `'static`
+
+For more information about this error, try `rustc --explain E0521`.
+warning: `oceanway-image-service-tests` (test "preview_recovery") generated 1 warning
+error: could not compile `oceanway-image-service-tests` (test "preview_recovery") due to 1 previous error; 1 warning emitted
+warning: build failed, waiting for other jobs to finish...

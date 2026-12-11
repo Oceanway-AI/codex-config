@@ -62,13 +62,13 @@ async fn installed_stdio_process_discovers_and_generates_at_the_saved_custom_end
     let generated = client.call_tool(CallToolRequestParams::new("generate_images").with_arguments(
         json!({"workspace_directory":home,"prompt":"two small test pictures","count":2}).as_object().unwrap().clone())).await.unwrap();
     assert_ne!(generated.is_error,Some(true));
-    let initial = generated.structured_content.unwrap();
+    let initial = job_value(&generated);
     let done = tokio::time::timeout(Duration::from_secs(10),async {
         loop {
             let result = client.call_tool(CallToolRequestParams::new("get_image_job").with_arguments(
                 json!({"job_id":initial["id"],"wait_seconds":1}).as_object().unwrap().clone())).await.unwrap();
             assert_ne!(result.is_error,Some(true));
-            let value = result.structured_content.unwrap();
+            let value = job_value(&result);
             if value["completed"] == 2 {break value;}
             assert_eq!(value["failed"],0);
         }
@@ -82,4 +82,12 @@ async fn installed_stdio_process_discovers_and_generates_at_the_saved_custom_end
     let requests = server.join().unwrap();
     assert_eq!(requests.len(),4); // catalog, protocol discovery and two generation POSTs
     std::fs::remove_dir_all(home).unwrap();
+}
+
+fn job_value(result: &rmcp::model::CallToolResult) -> serde_json::Value {
+    if let Some(value) = &result.structured_content { return value.clone(); }
+    result.content.iter().find_map(|block| match block {
+        rmcp::model::ContentBlock::Text(text) => serde_json::from_str(&text.text).ok(),
+        _ => None,
+    }).expect("image replies preserve job JSON in text content")
 }

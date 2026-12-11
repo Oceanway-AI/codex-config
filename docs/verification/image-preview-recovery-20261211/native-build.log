@@ -1,0 +1,235 @@
+   Compiling parking_lot_core v0.9.12
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling parking_lot v0.12.5
+   Compiling string_cache v0.8.9
+   Compiling markup5ever v0.14.1
+   Compiling html5ever v0.29.1
+   Compiling kuchikiki v0.8.8-speedreader
+   Compiling tauri-utils v2.8.3
+   Compiling tauri-plugin v2.5.4
+   Compiling tauri-build v2.5.6
+   Compiling tauri-codegen v2.5.5
+   Compiling tauri v2.10.3
+   Compiling tauri-macros v2.5.5
+   Compiling tauri-plugin-fs v2.4.5
+   Compiling tauri-plugin-deep-link v2.4.7
+   Compiling tauri-plugin-log v2.8.0
+   Compiling tauri-plugin-process v2.3.1
+   Compiling tauri-plugin-store v2.4.2
+   Compiling tauri-plugin-dialog v2.6.0
+   Compiling tauri-plugin-updater v2.10.0
+   Compiling tauri-plugin-opener v2.5.3
+   Compiling tauri-plugin-window-state v2.4.1
+   Compiling oceanway-config v0.1.4 (/Users/wangzihao/.codex/worktrees/image-preview-recovery-20261211/codex-config/apps/desktop/src-tauri)
+   Compiling tauri-plugin-single-instance v2.4.0
+warning: unused variable: `texts`
+    --> src/tray.rs:1283:5
+     |
+1283 |     texts: &TrayTexts,
+     |     ^^^^^ help: if this is intentional, prefix it with an underscore: `_texts`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `update_pi_provider_usage_script` is never used
+  --> src/commands/pi.rs:16:15
+   |
+16 | pub(crate) fn update_pi_provider_usage_script(
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `path_with_bin` is never used
+   --> src/oceanway_install.rs:312:4
+    |
+312 | fn path_with_bin(old:&str,bin:&str,separator:char)->String {
+    |    ^^^^^^^^^^^^^
+
+warning: function `response_entry_image` is never used
+    --> src/oceanway_images/image_api.rs:2433:4
+     |
+2433 | fn response_entry_image(entry: &Value, started: Instant) -> Result<Vec<u8>, Failure> {
+     |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: associated function `update_pi_usage_script` is never used
+    --> src/services/provider/mod.rs:6545:19
+     |
+5359 | impl ProviderService {
+     | -------------------- associated function in this implementation
+...
+6545 |     pub(crate) fn update_pi_usage_script(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `update_usage_script` is never used
+  --> src/services/provider/pi.rs:86:15
+   |
+86 | pub(super) fn update_usage_script(
+   |               ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `COPILOT_UNIT_PREMIUM` is never used
+  --> src/tray.rs:33:7
+   |
+33 | const COPILOT_UNIT_PREMIUM: &str = "requests";
+   |       ^^^^^^^^^^^^^^^^^^^^
+
+warning: field `quota_used` is never read
+   --> src/tray.rs:145:9
+    |
+ 85 | pub struct TrayTexts {
+    |            --------- field in this struct
+...
+145 |     pub quota_used: bool,
+    |         ^^^^^^^^^^
+    |
+    = note: `TrayTexts` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: enum `TierGroup` is never used
+   --> src/tray.rs:526:6
+    |
+526 | enum TierGroup {
+    |      ^^^^^^^^^
+
+warning: constant `TIER_GROUPS` is never used
+   --> src/tray.rs:538:7
+    |
+538 | const TIER_GROUPS: &[(TierGroup, &[&str])] = {
+    |       ^^^^^^^^^^^
+
+warning: function `tier_label` is never used
+   --> src/tray.rs:561:4
+    |
+561 | fn tier_label(texts: &TrayTexts, group: TierGroup, tier_name: &str) -> &'static str {
+    |    ^^^^^^^^^^
+
+warning: variants `Other`, `LoginExpired`, and `TokenRefreshPending` are never constructed
+   --> src/tray.rs:593:5
+    |
+591 | enum QuotaFailure {
+    |      ------------ variants in this enum
+592 |     /// 没有更具体的原因（脚本结果只有成功 / 失败）。
+593 |     Other,
+    |     ^^^^^
+594 |     LoginExpired,
+    |     ^^^^^^^^^^^^
+595 |     /// 访问令牌过期、刷新令牌还在：客户端下次运行时自己会换新的。
+596 |     TokenRefreshPending,
+    |     ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `QuotaFailure` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: variants `Lines` and `Failed` are never constructed
+   --> src/tray.rs:601:5
+    |
+600 | enum QuotaView {
+    |      --------- variants in this enum
+601 |     Lines(Vec<QuotaLine>),
+    |     ^^^^^
+602 |     Failed(QuotaFailure),
+    |     ^^^^^^
+    |
+    = note: `QuotaView` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: struct `TierEntry` is never constructed
+   --> src/tray.rs:605:8
+    |
+605 | struct TierEntry<'a> {
+    |        ^^^^^^^^^
+
+warning: function `tier_line` is never used
+   --> src/tray.rs:611:4
+    |
+611 | fn tier_line(
+    |    ^^^^^^^^^
+
+warning: function `grouped_tier_lines` is never used
+   --> src/tray.rs:637:4
+    |
+637 | fn grouped_tier_lines(texts: &TrayTexts, entries: &[TierEntry<'_>]) -> Vec<QuotaLine> {
+    |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `is_known_tier` is never used
+   --> src/tray.rs:660:4
+    |
+660 | fn is_known_tier(name: &str) -> bool {
+    |    ^^^^^^^^^^^^^
+
+warning: function `format_subscription_quota` is never used
+   --> src/tray.rs:664:4
+    |
+664 | fn format_subscription_quota(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `tier_pct` is never used
+   --> src/tray.rs:693:4
+    |
+693 | fn tier_pct(data: &crate::provider::UsageData) -> Option<f64> {
+    |    ^^^^^^^^
+
+warning: function `resets_at_from_extra` is never used
+   --> src/tray.rs:701:4
+    |
+701 | fn resets_at_from_extra(extra: Option<&str>) -> Option<String> {
+    |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `amount` is never used
+   --> src/tray.rs:715:4
+    |
+715 | fn amount(value: f64, unit: Option<&str>) -> String {
+    |    ^^^^^^
+
+warning: function `plan_line` is never used
+   --> src/tray.rs:726:4
+    |
+726 | fn plan_line(texts: &TrayTexts, data: &crate::provider::UsageData) -> Option<QuotaLine> {
+    |    ^^^^^^^^^
+
+warning: function `format_script_result` is never used
+   --> src/tray.rs:770:4
+    |
+770 | fn format_script_result(
+    |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `usage_view` is never used
+   --> src/tray.rs:959:4
+    |
+959 | fn usage_view(
+    |    ^^^^^^^^^^
+
+warning: function `cached_usage_view` is never used
+   --> src/tray.rs:985:4
+    |
+985 | fn cached_usage_view(
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: static `LAST_TRAY_USAGE_REFRESH` is never used
+    --> src/tray.rs:3146:8
+     |
+3146 | static LAST_TRAY_USAGE_REFRESH: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+     |        ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `MIN_TRAY_USAGE_REFRESH_INTERVAL` is never used
+    --> src/tray.rs:3147:7
+     |
+3147 | const MIN_TRAY_USAGE_REFRESH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(10);
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `refresh_all_usage_in_tray` is never used
+    --> src/tray.rs:3176:21
+     |
+3176 | pub(crate) async fn refresh_all_usage_in_tray(app: &tauri::AppHandle) {
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `PANEL_SCRIPT_QUERIES` is never used
+    --> src/tray.rs:3287:8
+     |
+3287 | static PANEL_SCRIPT_QUERIES: Lazy<Mutex<HashMap<(AppType, String), std::time::Instant>>> =
+     |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `refresh_panel_provider_usage` is never used
+    --> src/tray.rs:3294:21
+     |
+3294 | pub(crate) async fn refresh_panel_provider_usage(app: &tauri::AppHandle) {
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `oceanway-config` (lib) generated 30 warnings (run `cargo fix --lib -p oceanway-config` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 22s

@@ -433,6 +433,15 @@ fn read_output(
     index: usize,
     primary: bool,
 ) -> Result<ImageOutput, String> {
+    read_output_image(directory, path, index, primary).map(|(output, _)| output)
+}
+
+fn read_output_image(
+    directory: &Path,
+    path: &Path,
+    index: usize,
+    primary: bool,
+) -> Result<(ImageOutput, DynamicImage), String> {
     verify_directory(directory)?;
     if path.parent() != Some(directory) || !valid_output_name(path, index, primary) {
         return Err("Recorded output is not a contained image for this slot.".into());
@@ -442,16 +451,16 @@ fn read_output(
     if path.extension().and_then(|name| name.to_str()) != Some(format_info(format).1) {
         return Err("Recorded output extension does not match its decoded format.".into());
     }
-    Ok(ImageOutput {
+    Ok((ImageOutput {
         path: path.to_string_lossy().into_owned(),
         width: decoded.width(),
         height: decoded.height(),
         sha256: hash(&bytes),
         bytes: bytes.len() as u64,
-    })
+    }, decoded))
 }
 
-pub(super) fn verify_item(directory: &Path, item: &ImageItem) -> Result<(), String> {
+fn verify_item_layout(directory: &Path, item: &ImageItem) -> Result<(), String> {
     let path = recorded_path(directory, item)?;
     if item.outputs.len() != item.additional_paths.len() + 1
         || item.outputs.first().is_none_or(|output| {
@@ -467,19 +476,44 @@ pub(super) fn verify_item(directory: &Path, item: &ImageItem) -> Result<(), Stri
         if position > 0 && item.additional_paths[position - 1] != output.path {
             return Err("Recorded additional image paths do not match their evidence.".into());
         }
+    }
+    Ok(())
+}
+
+fn verify_output(actual: &ImageOutput, expected: &ImageOutput) -> Result<(), String> {
+    if actual.sha256 != expected.sha256
+        || actual.bytes != expected.bytes
+        || actual.width != expected.width
+        || actual.height != expected.height
+    {
+        return Err("Recorded image failed SHA-256/size/dimension verification.".into());
+    }
+    Ok(())
+}
+
+/// Rebuild only a requested preview from verified original bytes. Never loads a
+/// provider, follows a URL, writes a manifest, or starts/retries generation.
+pub(super) fn saved_output_preview(directory: &Path, item: &ImageItem, position: usize) -> Result<String, String> {
+    if item.status != "succeeded" {
+        return Err("Only a completed saved image can be previewed.".into());
+    }
+    verify_item_layout(directory, item)?;
+    let output = item.outputs.get(position).ok_or("No recorded image output at this position.")?;
+    let (actual, decoded) = read_output_image(directory, Path::new(&output.path), item.index, position == 0)?;
+    verify_output(&actual, output)?;
+    image_preview(&decoded).map_err(|error| error.message)
+}
+
+pub(super) fn verify_item(directory: &Path, item: &ImageItem) -> Result<(), String> {
+    verify_item_layout(directory, item)?;
+    for (position, output) in item.outputs.iter().enumerate() {
         let actual = read_output(
             directory,
             Path::new(&output.path),
             item.index,
             position == 0,
         )?;
-        if actual.sha256 != output.sha256
-            || actual.bytes != output.bytes
-            || actual.width != output.width
-            || actual.height != output.height
-        {
-            return Err("Recorded image failed SHA-256/size/dimension verification.".into());
-        }
+        verify_output(&actual, output)?;
     }
     Ok(())
 }

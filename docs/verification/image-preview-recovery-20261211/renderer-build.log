@@ -1,0 +1,70 @@
+vite v7.3.0 building client environment for production...
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+transforming...
+Browserslist: browsers data (caniuse-lite) is 13 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+warn - The class `duration-[120ms]` is ambiguous and matches multiple utilities.
+warn - If this is content and not a class, replace it with `duration-&lsqb;120ms&rsqb;` to silence this warning.
+✓ 3580 modules transformed.
+rendering chunks...
+computing gzip size...
+../dist/index.html                                       0.83 kB │ gzip:   0.48 kB
+../dist/tray-panel.html                                  0.86 kB │ gzip:   0.49 kB
+../dist/assets/fluxa-6JTN8Dy4.png                        4.80 kB
+../dist/assets/sudocode-BE82qIJO.png                     5.44 kB
+../dist/assets/grooroute-Bomk5j0r.jpg                    5.62 kB
+../dist/assets/oceanway-ai-symbol-blue-CL9yeSEP.svg      6.24 kB │ gzip:   3.01 kB
+../dist/assets/oceanway-ai-app-blue-DQM2ab-d.svg         6.33 kB │ gzip:   3.05 kB
+../dist/assets/apinebula_icon-EiIPAyHj.png               6.63 kB
+../dist/assets/runtoken-oJDOBAs3.jpg                     7.09 kB
+../dist/assets/pateway-sxgUWDNQ.jpg                      7.28 kB
+../dist/assets/antigravity-DgAQAdn3.svg                  7.63 kB │ gzip:   1.75 kB
+../dist/assets/modelflare-JblxiRyJ.jpg                   8.95 kB
+../dist/assets/streamlake-DQq-1jnx.svg                   9.01 kB │ gzip:   1.38 kB
+../dist/assets/runapi-CRHGKUi8.jpg                       9.54 kB
+../dist/assets/atlascloud_icon-B1y25hjQ.png              9.60 kB
+../dist/assets/cherryin-CqVC6QxF.png                    11.33 kB
+../dist/assets/xycai-icon-DH_MsyM2.png                  12.24 kB
+../dist/assets/88api-Ct1ptK3H.png                       13.20 kB
+../dist/assets/tokenflux-PH8-Wi9z.jpg                   13.39 kB
+../dist/assets/tuzi-DwxRMU3k.png                        14.84 kB
+../dist/assets/soshow-DRxMsq69.png                      17.04 kB
+../dist/assets/ClaudeApi-v0I-gVSL.png                   17.56 kB
+../dist/assets/soruxgpt-DxFrSdps.jpg                    17.79 kB
+../dist/assets/bailing-DpJJC6zq.png                     20.73 kB
+../dist/assets/everyapi-YZIExPXk.svg                    22.65 kB │ gzip:   9.92 kB
+../dist/assets/byteplus-CbOALbtF.png                    23.62 kB
+../dist/assets/ospreyai-BqrsrhMN.png                    24.40 kB
+../dist/assets/ikuncode-CRtRUQpM.jpg                    26.25 kB
+../dist/assets/sudocode-us-gLt_p18x.png                 29.64 kB
+../dist/assets/alltokens-si-TD8tqwC3.png                32.01 kB
+../dist/assets/huoshan-BcCtPd36.png                     35.40 kB
+../dist/assets/hermes-DBAHVPqQ.png                      39.30 kB
+../dist/assets/zetaapi-icon-Bbk3PSKy.png                40.57 kB
+../dist/assets/etok-BIp57S4m.png                        40.98 kB
+../dist/assets/alltokens-BoT7maN0.png                   41.35 kB
+../dist/assets/relaxcode-Cg8r20nC.png                   41.72 kB
+../dist/assets/fenno-icon-RrGYYMBi.png                  44.72 kB
+../dist/assets/claudecn-CbK5uTzy.png                    47.34 kB
+../dist/assets/dmxapi-DcbxYxZT.png                      49.93 kB
+../dist/assets/a6-icon-CFpyvKHb.png                     51.47 kB
+../dist/assets/shengsuanyun-BQMj5KTA.svg                52.41 kB │ gzip:  39.71 kB
+../dist/assets/ccsub-ZRF8f-IA.svg                       60.98 kB │ gzip:  46.03 kB
+../dist/assets/unity2-C7K5k-k-.png                      61.91 kB
+../dist/assets/eflowcode-DGJPnBwZ.png                   63.68 kB
+../dist/assets/qiniu-BAK1xFGs.png                       70.22 kB
+../dist/assets/main-I4t-ZFTU.css                         0.28 kB │ gzip:   0.15 kB
+../dist/assets/tray-panel-C2QZvDak.css                   2.26 kB │ gzip:   0.77 kB
+../dist/assets/FrontendErrorBoundary-RVQIK1a5.css      101.23 kB │ gzip:  19.03 kB
+../dist/assets/__vite-browser-external-BIHI7g3E.js       0.03 kB │ gzip:   0.05 kB
+../dist/assets/tray-panel-DvVsQh1C.js                  371.70 kB │ gzip: 111.73 kB
+../dist/assets/FrontendErrorBoundary-CfTE2B9T.js     1,923.21 kB │ gzip: 623.40 kB
+../dist/assets/main-4tyvjIPg.js                      2,502.22 kB │ gzip: 750.43 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 9.57s

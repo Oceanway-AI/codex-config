@@ -1,0 +1,14 @@
+{
+  "result": "PASS",
+  "codex": "codex-cli 0.176.0-alpha.10",
+  "phases": [
+    "initial receive",
+    "resume existing thread"
+  ],
+  "image_inputs": 3,
+  "generation_posts": 1,
+  "provider_removed": true,
+  "thread_id": "01a26383-f696-7802-ace4-c17fa4824905",
+  "image_path": "/private/var/folders/lb/g4zpmtts76q4g26pp71njmmc0000gn/T/Config 图片 Codex fixture bwd79ulo/output/images/image-95521-1796965922084768000-0/1.png",
+  "fixture_root": "/private/var/folders/lb/g4zpmtts76q4g26pp71njmmc0000gn/T/Config 图片 Codex fixture bwd79ulo"
+}

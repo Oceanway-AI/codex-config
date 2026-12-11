@@ -1,0 +1,191 @@
+   Compiling oceanway-image-service-tests v0.1.0 (/Users/wangzihao/.codex/worktrees/image-preview-recovery-20261211/codex-config/apps/desktop/src-tauri/src/oceanway_images/test-harness)
+warning: unused import: `provider::image_model_id`
+  --> ../mod.rs:19:16
+   |
+19 | pub(crate) use provider::image_model_id;
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `response_entry_image` is never used
+    --> ../image_api.rs:2433:4
+     |
+2433 | fn response_entry_image(entry: &Value, started: Instant) -> Result<Vec<u8>, Failure> {
+     |    ^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `oceanway-image-service-tests` (lib) generated 2 warnings (run `cargo fix --lib -p oceanway-image-service-tests` to apply 1 suggestion)
+warning: `oceanway-image-service-tests` (lib test) generated 1 warning (1 duplicate)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.68s
+     Running unittests lib.rs (/Volumes/MacData/DevCache/cargo-intermediate/d7/974b1cc0d30fe6/debug/deps/oceanway_image_service_tests-8e2af8dfaf94b6d8)
+
+running 126 tests
+test oceanway_images::image_api::image_protocol::tests::gemini_conversion_keeps_an_accepted_task_receipt ... ok
+test oceanway_images::image_api::image_protocol::tests::receipts_accept_current_location_and_preserve_legacy_queries_without_cross_host_keys ... ok
+test oceanway_images::catalog::tests::summaries_paginate_and_detail_is_revision_matched_without_credentials ... ok
+test oceanway_images::image_api::image_protocol::tests::pointers_limits_and_gateway_aliases_are_not_confused_with_request_fields ... ok
+test oceanway_images::image_api::image_protocol::tests::all_current_profiles_prepare_generation_and_published_local_edits ... ok
+test oceanway_images::image_api::image_protocol::tests::published_requests_send_real_bytes_to_the_saved_gateway_with_its_key ... ok
+test oceanway_images::image_api::tests::agent_auth_files_are_ignored_and_left_byte_for_byte_unchanged ... ok
+test oceanway_images::image_api::tests::changed_provider_guard_prevents_post_stops_queue_and_preserves_success ... ok
+test oceanway_images::image_api::tests::cancellation_after_body_preflight_prevents_post_and_drains_active_accounting ... ok
+test oceanway_images::image_api::tests::changed_reference_hashes_block_explicit_retry_before_http ... ok
+test oceanway_images::image_api::tests::authorize_checks_submission_guard_before_provider_and_after_manifest_preflight ... ok
+test oceanway_images::image_api::tests::async_pending_task_retains_original_key_and_blocks_resubmission ... ok
+test oceanway_images::image_api::tests::configured_timeout_and_public_timeout_errors_agree_on_240_seconds ... ok
+test oceanway_images::image_api::tests::credentials_in_inputs_are_rejected_before_manifest_or_http_and_redaction_is_defense_in_depth ... ok
+test oceanway_images::image_api::tests::cross_process_batch_progress_helper ... ok
+test oceanway_images::image_api::tests::cross_process_image_lock_helper ... ok
+test oceanway_images::image_api::tests::all_failed_job_retries_explicitly_and_counts_are_consistent ... ok
+test oceanway_images::image_api::tests::child_process_batch_is_parallel_and_publishes_images_before_the_slow_first_image ... ok
+test oceanway_images::image_api::tests::async_receipts_resume_after_restart_without_a_second_generation ... ok
+test oceanway_images::image_api::tests::default_size_and_custom_prefix_reach_generation_and_edit_requests ... ok
+test oceanway_images::image_api::tests::asynchronous_image_polling_obeys_retry_after_without_resubmitting ... ok
+test oceanway_images::image_api::tests::downloads_use_clean_client_validate_mime_and_refuse_redirects ... ok
+test oceanway_images::image_api::tests::edits_use_ordered_image_array_mime_and_snapshot_reference_bytes ... ok
+test oceanway_images::image_api::tests::existing_extra_names_do_not_discard_images_or_overwrite_existing_files ... ok
+test oceanway_images::image_api::tests::expired_lease_pauses_and_status_renews_without_implicitly_resuming ... ok
+test oceanway_images::image_api::tests::detailed_images_keep_both_previews_and_unmodified_originals ... ok
+test oceanway_images::image_api::tests::cancel_all_stops_future_submissions_but_waits_for_inflight_requests ... ok
+test oceanway_images::image_api::tests::cancellation_after_index_persistence_but_before_publication_cannot_send ... ok
+test oceanway_images::image_api::tests::generation_posts_one_and_saves_valid_thumbnail_without_overwrite ... ok
+test oceanway_images::image_api::tests::final_dispatch_rebinds_current_app_key_after_body_and_manifest_preflight ... ok
+test oceanway_images::image_api::tests::independent_job_handles_cannot_write_or_recover_a_live_registry_entry ... ok
+test oceanway_images::image_api::tests::cancellation_retry_resumes_only_unfinished_queue ... ok
+test oceanway_images::image_api::tests::index_write_failure_prevents_any_new_worker_submission ... ok
+test oceanway_images::image_api::tests::interrupted_slot_with_uncommitted_output_is_preserved_and_never_reposted ... ok
+test oceanway_images::image_api::tests::invalid_base64_falls_back_to_a_clean_download_without_another_post ... ok
+test oceanway_images::image_api::tests::completed_images_with_task_tracking_do_not_poll_or_resubmit ... ok
+test oceanway_images::image_api::tests::invalid_references_fail_before_post_and_have_byte_dimension_limits ... ok
+test oceanway_images::image_api::tests::invalid_response_count_base64_and_image_never_succeed_or_save ... ok
+test oceanway_images::image_api::tests::completed_jobs_release_reference_bytes_and_secrets_but_failed_jobs_keep_retry_inputs ... ok
+test oceanway_images::image_api::tests::live_process_manifest_is_unchanged_and_crash_releases_job_ownership ... ok
+test oceanway_images::image_api::tests::independent_process_index_writers_preserve_every_new_job ... ok
+test oceanway_images::image_api::tests::manifest_write_failure_prevents_submission_and_keeps_previous_record ... ok
+test oceanway_images::image_api::tests::current_task_location_is_persisted_and_resumed_with_the_gateway_key ... ok
+test oceanway_images::image_api::tests::metadata_probe_only_gets_models_and_does_not_claim_verified_generation ... ok
+test oceanway_images::image_api::tests::manifests_and_index_do_not_serialize_credentials_or_config_snapshots ... ok
+test oceanway_images::image_api::tests::native_json_edit_preserves_mixed_local_and_url_references ... ok
+test oceanway_images::image_api::tests::custom_gemini_catalog_routes_aliases_references_and_multiple_images_without_losing_prefix ... ok
+test oceanway_images::image_api::tests::nested_platform_storage_failure_keeps_useful_reason_without_raw_provider_details ... ok
+test oceanway_images::image_api::tests::normalization_validation_and_camel_case_contract ... ok
+test oceanway_images::image_api::tests::custom_saved_endpoint_generates_images_with_its_own_key_and_path ... ok
+test oceanway_images::image_api::tests::optional_image_configuration_never_guesses_a_model_or_touches_chat_history ... ok
+test oceanway_images::image_api::tests::original_regular_attachments_outside_home_are_allowed_but_credential_paths_are_not ... ok
+test oceanway_images::image_api::tests::failed_async_task_preserves_storage_reason_without_secrets_or_another_post ... ok
+test oceanway_images::image_api::tests::per_slot_prompts_default_validate_and_reach_generation_and_edit_in_order ... ok
+test oceanway_images::image_api::tests::gateway_discovery_and_generation_errors_do_not_change_model_or_repeat_paid_posts ... ok
+test oceanway_images::image_api::tests::persistence_failure_is_reported_without_claiming_progress_was_saved ... ok
+test oceanway_images::image_api::tests::preview_memory_and_response_text_are_bounded_per_job ... ok
+test oceanway_images::image_api::tests::huge_count_is_lazy_cancel_finishes_inflight_and_preserves_indices ... ok
+test oceanway_images::image_api::tests::invalid_finished_image_with_tracking_header_fails_without_task_polling ... ok
+test oceanway_images::image_api::tests::provider_failures_are_redacted_and_not_retried_or_redirected ... ok
+test oceanway_images::image_api::tests::provider_reload_at_final_guard_uses_explicit_home_and_blocks_changed_config ... ok
+test oceanway_images::image_api::tests::provider_requires_valid_app_owned_oceanway_config ... ok
+test oceanway_images::image_api::tests::provider_snapshot_comparison_detects_changed_configuration_endpoint_home_or_credentials ... ok
+test oceanway_images::image_api::tests::provider_transport_accepts_user_selected_http_and_https_endpoints ... ok
+test oceanway_images::image_api::tests::production_fixture_preflight_endpoint_changes_or_invalid_keys_stop_the_queue ... ok
+test oceanway_images::image_api::tests::invalid_unrelated_history_is_preserved_and_does_not_block_new_jobs ... ok
+test oceanway_images::image_api::tests::recorded_paths_are_contained_and_unknown_indices_cannot_be_opened ... ok
+test oceanway_images::image_api::tests::recovery_hash_failure_blocks_reposting_even_after_output_is_removed ... ok
+test oceanway_images::image_api::tests::recovery_only_reads_index_referenced_owned_manifests ... ok
+test oceanway_images::image_api::tests::manifest_persists_progress_without_keys_or_thumbnails_and_does_not_auto_resume ... ok
+test oceanway_images::image_api::tests::removed_image_model_stops_the_queue_before_any_billable_request ... ok
+test oceanway_images::image_api::tests::retry_cancellation_during_reference_preflight_preserves_existing_output_and_queue ... ok
+test oceanway_images::image_api::tests::multiple_results_preserve_every_valid_image_and_never_retry_a_successful_index ... ok
+test oceanway_images::image_api::tests::running_and_cancelled_progress_are_written_without_allocating_the_queue ... ok
+test oceanway_images::image_api::tests::saved_provider_rejects_malformed_keys_before_start_or_client_creation ... ok
+test oceanway_images::image_api::tests::start_cancellation_during_reference_preflight_never_publishes_or_posts ... ok
+test oceanway_images::image_api::tests::sha256_is_the_standard_digest_and_extra_outputs_have_individual_evidence ... ok
+test oceanway_images::image_api::tests::strict_download_policy_blocks_private_and_special_targets_without_network ... ok
+test oceanway_images::image_api::tests::submission_guard_panics_fail_closed_without_poisoning_the_registry ... ok
+test oceanway_images::image_api::tests::symlink_originals_owned_indexes_manifests_and_workspace_roots_are_rejected ... ok
+test oceanway_images::image_api::tests::symlink_output_roots_and_results_are_rejected ... ok
+test oceanway_images::image_api::tests::status_hash_checks_primary_and_extra_files_without_reporting_clean_completion ... ok
+test oceanway_images::image_api::tests::sync_error_requires_the_matching_same_origin_image_receipt ... ok
+test oceanway_images::image_api::tests::synchronous_protected_image_urls_use_the_saved_gateway_and_key ... ok
+test oceanway_images::image_api::tests::task_output_layout_ordered_original_hashes_and_result_metadata_survive_recovery ... ok
+test oceanway_images::image_api::tests::native_sync_delivery_timeout_retrieves_the_original_task_without_reposting ... ok
+test oceanway_images::image_api::tests::valid_base64_wins_over_url_and_accompanying_error_does_not_discard_image ... ok
+test oceanway_images::image_api::tests::omitted_model_uses_saved_image_selection_and_rejects_unavailable_models_before_post ... ok
+test oceanway_images::image_api::tests::partial_failure_retry_sends_only_failed_indices_and_preserves_successes ... ok
+test oceanway_images::mcp_stdio::tests::cancellation_guard_remains_active_through_rendering ... ok
+test oceanway_images::mcp_stdio::tests::cancelled_generate_and_retry_never_enter_engine_preflight ... ok
+test oceanway_images::mcp_stdio::tests::defaults_and_parse_failures_do_not_echo_secrets ... ok
+test oceanway_images::mcp_stdio::tests::each_result_limits_preview_count_and_keeps_remaining_previews ... ok
+test oceanway_images::mcp_stdio::tests::initialization_and_listing_do_not_create_jobs ... ok
+test oceanway_images::image_api::tests::transport_timeout_reports_unknown_billing_without_raw_url ... ok
+test oceanway_images::mcp_stdio::tests::metadata_has_exact_tools_and_no_credentials ... ok
+test oceanway_images::mcp_stdio::tests::normal_response_disarms_guard_before_sdk_completion_cancellation ... ok
+test oceanway_images::mcp_stdio::tests::previews_are_bounded_deduplicated_and_absent_from_structured_json ... ok
+test oceanway_images::mcp_stdio::tests::references_require_absolute_paths_and_preserve_order_and_duplicate_roles ... ok
+test oceanway_images::mcp_stdio::tests::sanitized_engine_failures_remain_useful_tool_errors ... ok
+test oceanway_images::mcp_stdio::tests::stdin_eof_closes_submission_gate_before_service_drain ... ok
+test oceanway_images::mcp_stdio::tests::terminal_states_and_progress_match_engine_without_counting_lease_renewals ... ok
+test oceanway_images::provider::catalog_tests::discovers_every_entitled_image_family_without_text_video_or_unavailable_models ... ok
+test oceanway_images::provider::catalog_tests::discovery_reads_the_full_authenticated_catalog_without_changing_saved_preferences ... ok
+test oceanway_images::provider::catalog_tests::new_api_image_aliases_use_endpoint_metadata_without_misclassifying_text ... ok
+test oceanway_images::provider::catalog_tests::saved_address_roundtrips_and_old_records_keep_the_console_default ... ok
+test oceanway_images::tests::appimage_registration_uses_the_persistent_bundle_not_its_temporary_mount ... ok
+test oceanway_images::video_api::tests::current_sora_contract_keeps_nested_options_and_rejects_incompatible_variants ... ok
+test oceanway_images::video_api::tests::invalid_inline_images_fail_before_requests_and_respect_wire_formats ... ok
+test oceanway_images::video_api::tests::local_attachments_and_unpublished_roles_are_not_silently_dropped ... ok
+test oceanway_images::video_api::tests::multimodal_references_and_audio_keep_real_wire_names_and_order ... ok
+test oceanway_images::video_api::tests::previous_image_original_is_sent_once_in_order_without_a_hosted_upload ... ok
+test oceanway_images::image_api::tests::production_fixture_auth_metadata_partial_retry_and_ordered_edits_share_the_real_engine ... ok
+test oceanway_images::video_api::tests::receipt_is_bound_to_the_official_service_and_original_id ... ok
+test oceanway_images::video_api::tests::raw_and_data_uri_images_submit_in_order_without_a_url_or_local_file ... ok
+test oceanway_images::video_api::tests::recovery_never_submits_work_whose_agent_was_interrupted ... ok
+test oceanway_images::video_api::tests::saved_task_resumes_download_without_another_paid_post_or_saved_key ... ok
+test oceanway_images::video_api::tests::uncertain_receipt_is_never_reposted_and_changed_credentials_block_submission ... ok
+test oceanway_images::image_api::tests::production_loopback_fixture_keeps_redirects_disabled_and_output_downloads_public ... ok
+test oceanway_images::image_api::tests::queued_guard_is_retained_and_normal_response_detachment_or_explicit_retry_releases_it ... ok
+test oceanway_images::image_api::tests::recovery_marks_running_unknown_and_only_explicit_retry_posts_missing_slots_with_current_key ... ok
+test oceanway_images::image_api::tests::retry_preflight_cannot_undo_a_concurrent_cancel ... ok
+test oceanway_images::image_api::tests::the_two_worker_limit_is_process_global_across_independent_services ... ok
+test oceanway_images::image_api::tests::worker_limit_is_global_across_multiple_jobs ... ok
+test oceanway_images::image_api::tests::workers_pause_expired_queue_without_polls_and_do_not_interrupt_admitted_requests ... ok
+test oceanway_images::mcp_stdio::tests::mcp_poll_returns_precompleted_image_without_waiting_and_then_waits_for_new_progress ... ok
+
+test result: ok. 126 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.82s
+
+     Running unittests stdio.rs (/Volumes/MacData/DevCache/cargo-intermediate/d7/974b1cc0d30fe6/debug/deps/oceanway_image_mcp_fixture-c56a754449f99ab8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/custom_endpoint.rs (/Volumes/MacData/DevCache/cargo-intermediate/d7/974b1cc0d30fe6/debug/deps/custom_endpoint-0998133bb2cea205)
+
+running 1 test
+test installed_stdio_process_discovers_and_generates_at_the_saved_custom_endpoint ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.34s
+
+     Running tests/preview_recovery.rs (/Volumes/MacData/DevCache/cargo-intermediate/d7/974b1cc0d30fe6/debug/deps/preview_recovery-c25edd29092ef42d)
+
+running 3 tests
+test missing_and_linked_originals_do_not_return_stale_previews_or_regenerate ... ok
+test extra_outputs_have_previews_and_changed_files_never_repost ... ok
+test completed_batch_returns_every_preview_and_reopens_without_provider_access ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.82s
+
+     Running tests/stdio.rs (/Volumes/MacData/DevCache/cargo-intermediate/d7/974b1cc0d30fe6/debug/deps/stdio-1a99ab0d3aca20bf)
+
+running 6 tests
+test missing_runtime_is_reported_before_any_configuration_change ... ok
+test real_child_process_initializes_without_credentials_or_image_requests ... ok
+test image_model_discovery_requires_configuration_instead_of_returning_a_fake_catalog ... ok
+test discovery_check_preserves_existing_job_bytes_and_rejects_all_tool_calls ... ok
+test live_server_drops_video_on_site_change_even_if_the_client_cached_the_tools ... ok
+test relocated_binary_and_app_home_with_unicode_spaces_need_no_developer_checkout ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+
+   Doc-tests oceanway_image_service_tests
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

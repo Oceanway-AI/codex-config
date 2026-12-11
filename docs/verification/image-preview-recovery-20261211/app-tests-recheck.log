@@ -1,0 +1,87 @@
+   Compiling oceanway-config v0.1.4 (/Users/wangzihao/.codex/worktrees/image-preview-recovery-20261211/codex-config/apps/desktop/src-tauri)
+warning: unused variable: `texts`
+    --> src/tray.rs:1283:5
+     |
+1283 |     texts: &TrayTexts,
+     |     ^^^^^ help: if this is intentional, prefix it with an underscore: `_texts`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `update_pi_provider_usage_script` is never used
+  --> src/commands/pi.rs:16:15
+   |
+16 | pub(crate) fn update_pi_provider_usage_script(
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: static `LAST_TRAY_USAGE_REFRESH` is never used
+    --> src/tray.rs:3146:8
+     |
+3146 | static LAST_TRAY_USAGE_REFRESH: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+     |        ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `MIN_TRAY_USAGE_REFRESH_INTERVAL` is never used
+    --> src/tray.rs:3147:7
+     |
+3147 | const MIN_TRAY_USAGE_REFRESH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(10);
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `refresh_all_usage_in_tray` is never used
+    --> src/tray.rs:3176:21
+     |
+3176 | pub(crate) async fn refresh_all_usage_in_tray(app: &tauri::AppHandle) {
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `PANEL_SCRIPT_QUERIES` is never used
+    --> src/tray.rs:3287:8
+     |
+3287 | static PANEL_SCRIPT_QUERIES: Lazy<Mutex<HashMap<(AppType, String), std::time::Instant>>> =
+     |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `refresh_panel_provider_usage` is never used
+    --> src/tray.rs:3294:21
+     |
+3294 | pub(crate) async fn refresh_panel_provider_usage(app: &tauri::AppHandle) {
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `oceanway-config` (lib test) generated 8 warnings (run `cargo fix --lib -p oceanway-config --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 55s
+     Running unittests src/lib.rs (/Volumes/MacData/DevCache/cargo-intermediate/8a/1200ea19827412/debug/deps/cc_switch_lib-ef9b0c9d5014f76f)
+
+running 29 tests
+test oceanway::tests::live_console_model_picker_catalog ... ignored, Read-only Console smoke test; pipe a site-specific test key on stdin
+test oceanway::tests::image_rule_preserves_original_instructions_and_is_idempotent ... ok
+test oceanway::tests::existing_connections_can_be_restored_with_their_own_endpoint ... ok
+test oceanway::tests::oceanway_codex_desktop_is_configurable_without_cli_and_cli_does_not_imply_desktop ... ok
+test oceanway::tests::custom_address_reaches_every_agent_adapter ... ok
+test oceanway::tests::custom_model_discovery_uses_the_selected_path_and_keeps_model_metadata ... ok
+test oceanway::tests::oceanway_custom_chat_only_catalog_prefers_responses_and_keeps_media_out ... ok
+test oceanway::tests::oceanway_hermes_uses_the_selected_models_protocol ... ok
+test oceanway::tests::managed_image_rule_survives_prompt_changes_and_mcp_resync_fixture ... ok
+test oceanway::tests::oceanway_id_only_gateways_recognize_exact_text_ids_but_never_override_media_metadata ... ok
+test oceanway::tests::oceanway_manual_protocol_only_overrides_codex_transport_for_entitled_text ... ok
+test oceanway::tests::oceanway_model_selection_roundtrips_every_agent_and_checks_every_model ... ok
+test oceanway::tests::oceanway_catalog_keeps_authorized_models_when_public_metadata_fails ... ok
+test oceanway::tests::oceanway_only_identified_text_can_be_saved_as_a_default_or_a_secondary_model ... ok
+test oceanway::tests::oceanway_protocol_metadata_rejects_unusable_selections_before_writing ... ok
+test oceanway::tests::oceanway_test_catalog_enriches_only_key_entitled_models_and_not_video_consent ... ok
+test oceanway::tests::permissions_are_checked_before_writing ... ok
+test oceanway::tests::service_addresses_accept_custom_hosts_and_reject_malformed_urls ... ok
+test oceanway::tests::setup_manages_its_own_provider_entry ... ok
+test oceanway::tests::skipping_image_configuration_retains_previous_model_and_reports_lost_permission ... ok
+test oceanway::tests::image_registration_preserves_other_tools_and_refuses_same_name_conflicts_fixture ... ok
+test oceanway::tests::codex_override_rule_and_backup_preserve_original_files_fixture ... ok
+test oceanway::tests::codex_claude_configuration_preserves_history_and_old_login_fixture ... ok
+test oceanway::tests::invalid_client_config_is_not_replaced_fixture ... ok
+test oceanway::tests::oceanway_codex_chat_bridge_forwards_responses_to_the_selected_chat_endpoint ... ok
+test oceanway::tests::oceanway_codex_fresh_desktop_has_api_identity_and_keeps_it_on_reconfigure ... ok
+test oceanway::tests::oceanway_codex_keeps_explicit_non_file_auth_storage ... ok
+test oceanway::tests::oceanway_history_preflight_failure_does_not_update_active_provider_or_config ... ok
+test oceanway::tests::oceanway_multiple_models_reach_codex_and_claude_native_pickers ... ok
+
+test result: ok. 28 passed; 0 failed; 1 ignored; 0 measured; 4506 filtered out; finished in 1.12s

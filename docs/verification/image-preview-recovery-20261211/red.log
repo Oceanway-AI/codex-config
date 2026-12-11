@@ -1,0 +1,52 @@
+   Compiling oceanway-image-service-tests v0.1.0 (/Users/wangzihao/.codex/worktrees/image-preview-recovery-20261211/codex-config/apps/desktop/src-tauri/src/oceanway_images/test-harness)
+warning: unused import: `provider::image_model_id`
+  --> ../mod.rs:19:16
+   |
+19 | pub(crate) use provider::image_model_id;
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `response_entry_image` is never used
+    --> ../image_api.rs:2429:4
+     |
+2429 | fn response_entry_image(entry: &Value, started: Instant) -> Result<Vec<u8>, Failure> {
+     |    ^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `saved_output_preview` is never used
+   --> ../image_engine_store.rs:496:15
+    |
+496 | pub(super) fn saved_output_preview(directory: &Path, item: &ImageItem, position: usize) -> Result<String, String> {
+    |               ^^^^^^^^^^^^^^^^^^^^
+
+warning: `oceanway-image-service-tests` (lib) generated 3 warnings (run `cargo fix --lib -p oceanway-image-service-tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.53s
+     Running tests/preview_recovery.rs (/Volumes/MacData/DevCache/cargo-intermediate/d7/974b1cc0d30fe6/debug/deps/preview_recovery-c25edd29092ef42d)
+
+running 2 tests
+test extra_outputs_have_previews_and_changed_files_never_repost ... FAILED
+test completed_batch_returns_every_preview_and_reopens_without_provider_access ... FAILED
+
+failures:
+
+---- extra_outputs_have_previews_and_changed_files_never_repost stdout ----
+
+thread 'extra_outputs_have_previews_and_changed_files_never_repost' (53717575) panicked at tests/preview_recovery.rs:115:67:
+explicit preview delivery metadata
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- completed_batch_returns_every_preview_and_reopens_without_provider_access stdout ----
+
+thread 'completed_batch_returns_every_preview_and_reopens_without_provider_access' (53717574) panicked at tests/preview_recovery.rs:115:67:
+explicit preview delivery metadata
+
+
+failures:
+    completed_batch_returns_every_preview_and_reopens_without_provider_access
+    extra_outputs_have_previews_and_changed_files_never_repost
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.74s
+
+error: test failed, to rerun pass `--test preview_recovery`

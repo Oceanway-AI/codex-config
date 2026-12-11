@@ -726,6 +726,10 @@ impl Drop for ServiceLifetime {
 mod durable;
 use durable::*;
 
+pub(super) fn restore_output_preview(directory: &Path, item: &ImageItem, position: usize) -> Result<String, String> {
+    durable::saved_output_preview(directory, item, position)
+}
+
 fn lock(shared: &Shared) -> Result<MutexGuard<'_, Registry>, String> {
     shared
         .registry

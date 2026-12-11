@@ -1,0 +1,5 @@
+
+> oceanway-config-desktop@0.1.4 typecheck /Users/wangzihao/.codex/worktrees/image-preview-recovery-20261211/codex-config/apps/desktop
+> tsc --noEmit
+
+ ELIFECYCLE  Command failed.
