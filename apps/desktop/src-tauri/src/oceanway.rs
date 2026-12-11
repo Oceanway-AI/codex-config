@@ -1039,6 +1039,9 @@ pub async fn oceanway_apply_config(
     let catalog = fetch_models(&key, &base).await?;
     let models = catalog.models;
     validate_selection(&request, &models).map_err(|e| format!("保存前校验模型：{e}"))?;
+    if request.apps.iter().any(|app| app.app_id == "claude-desktop") {
+        crate::claude_desktop_runtime::ensure().await?;
+    }
     let chat_models = request.apps.iter().find(|app| app.app_id == "codex")
         .map(|app| match request.codex_protocol {
             Some(CodexProtocol::Chat) => app.selected_models(),
@@ -1290,6 +1293,7 @@ pub async fn oceanway_open_image(
 #[tauri::command]
 pub async fn oceanway_launch_app(app_id: String, restart: bool) -> Result<LaunchResult, String> {
     app_type(&app_id)?;
+    if app_id == "claude-desktop" { crate::claude_desktop_runtime::ensure().await?; }
     let _guard = if app_id == "codex" {
         Some(APPLY_LOCK.lock().await)
     } else {

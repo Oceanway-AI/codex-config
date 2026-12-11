@@ -1,0 +1,28 @@
+# Import inside the existing /downloads/agents handler, after its uri strip_prefix.
+# Only official, versioned Claude host components can pass through this route.
+@oceanway_claude_runtime {
+    path_regexp claude_runtime ^/claude-runtime/[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}/(win32-(x64|arm64)/claude\.exe\.zst|darwin-(x64|arm64)/(claude\.zst|claude\.app\.tar\.zst))$
+}
+handle @oceanway_claude_runtime {
+    uri strip_prefix /claude-runtime
+    root * /opt/oceanway-agent-downloads/claude-runtime
+    header X-Content-Type-Options nosniff
+    header Cache-Control "public, max-age=86400, immutable"
+    @claude_runtime_cached file {path}
+    handle @claude_runtime_cached {
+        file_server
+    }
+    handle {
+        rewrite * /claude-code-releases{uri}
+        reverse_proxy https://downloads.claude.ai {
+            header_up Host downloads.claude.ai
+            header_up -Authorization
+            header_up -Cookie
+            transport http {
+                dial_timeout 10s
+                response_header_timeout 25s
+                read_timeout 30s
+            }
+        }
+    }
+}

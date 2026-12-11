@@ -1,0 +1,63 @@
+{
+  "run_id": 48755188734,
+  "source": "84a30b3de321c897453e5175c23a2254ddda66e8",
+  "jobs": [
+    {
+      "platform": "macos-arm64",
+      "job_id": 149880704437,
+      "status": "success",
+      "native_results": [
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 4533 filtered out; finished in 0.02s",
+        "test result: ok. 189 passed; 0 failed; 3 ignored; 0 measured; 4354 filtered out; finished in 19.01s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.77s",
+        "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s",
+        "test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 4504 filtered out; finished in 0.05s",
+        "test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 4519 filtered out; finished in 0.03s",
+        "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 4540 filtered out; finished in 0.02s",
+        "test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 4495 filtered out; finished in 0.01s",
+        "test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 4507 filtered out; finished in 0.25s",
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 4537 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4545 filtered out; finished in 0.00s",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4544 filtered out; finished in 0.09s"
+      ],
+      "executable_sha256": "ae8a944434afd6ea0ed0f411ba2d1302abf3a866fa5df270984b07a5a49627c5",
+      "signature": "verified",
+      "reused": true
+    },
+    {
+      "platform": "macos-intel",
+      "job_id": 149880704859,
+      "status": "cancelled during release build after successful verification",
+      "native_results": [
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 4533 filtered out; finished in 0.02s",
+        "test result: ok. 189 passed; 0 failed; 3 ignored; 0 measured; 4354 filtered out; finished in 25.20s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.70s",
+        "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s",
+        "test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 4504 filtered out; finished in 0.13s",
+        "test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 4519 filtered out; finished in 0.05s",
+        "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 4540 filtered out; finished in 0.05s",
+        "test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 4495 filtered out; finished in 0.02s",
+        "test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 4507 filtered out; finished in 0.68s",
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 4537 filtered out; finished in 0.01s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4545 filtered out; finished in 0.00s",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4544 filtered out; finished in 0.23s"
+      ],
+      "executable_sha256": "1e945d853956f554553581e0bf05ba171faa872304297288b4f31fcf134f8126",
+      "signature": "verified",
+      "reused": true
+    },
+    {
+      "platform": "windows-x64",
+      "job_id": 149880704871,
+      "status": "failed in test script decoding",
+      "native_results": [
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 4457 filtered out; finished in 0.02s",
+        "test result: ok. 190 passed; 0 failed; 2 ignored; 0 measured; 4278 filtered out; finished in 24.80s"
+      ]
+    }
+  ],
+  "retry_run_id": 48759655780,
+  "retry_source": "8e38e89a161f74823c4b544b366306d325720695"
+}
