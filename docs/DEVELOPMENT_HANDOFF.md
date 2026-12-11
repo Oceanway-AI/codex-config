@@ -20,6 +20,14 @@ pnpm build
 cargo test --manifest-path apps/desktop/src-tauri/src/oceanway_images/test-harness/Cargo.toml
 ```
 
+## 图片 MCP 回传恢复（2026-12-11）
+
+带图的工具结果使用标准 MCP image 块（PNG Base64），随后是完整任务 JSON text 块；此时不发送 structuredContent，避免 Codex 优先取结构化文字而丢图。无图状态仍保留 structuredContent。读取方按块类型读取，不固定 text 的位置。所有原任务字段与 manifest 保持原格式。
+
+`get_image_job` 的 `refresh_previews` 默认 false；重开或要求重新展示时置 true 一次，然后省略该参数继续分页，直到 `previewDelivery.remaining` 为零。预览从已校验本地原图重建，不需要供应商 Key，不重新生成。托管规则及工具结果指引宿主以绝对本地路径内嵌图片。原文件丢失/损坏时报告完整性错误，不能靠重试生成来恢复。
+
+复跑、真实 Codex 宿主证据及发布边界见 [图片回传验证记录](verification/image-preview-recovery-20261211/README.md)，规范沿 DEV-X-07-002 v1.10 / WP-CODEXCONFIG-005 维护。
+
 ## 构建与交付
 
 [build.yml](../.github/workflows/build.yml) 在目标为 `main` 的 PR 新建或重新打开时执行三平台检查、打包和包内 MCP 验证，产物保存在 Actions Artifacts。追加提交后需关闭并重新打开 PR，验证当前提交。

@@ -633,7 +633,7 @@ pub(crate) fn merge_image_rule(original: &str) -> Result<String, String> {
 }
 
 fn managed_media_rule(original: &str, video: bool) -> Result<String, String> {
-    let rule = format!("{IMAGE_RULE_START}\nWhen the user requests image generation or image editing, use the oceanway_images MCP tools: generate_images, then get_image_job until completion. Omit the model to use the configured Oceanway image model. When the user wants to choose an image model, call get_image_models and pass any returned model ID. For multiple images, submit one generate_images call with count equal to the total requested and prompts for distinct images; the service handles concurrency. Return completed image files as they become available while polling the same job until completion. For image edits, pass uploaded local attachments in ordered reference_paths and real HTTPS image links in reference_urls. The MCP reads the original files and sends their bytes using the selected model's protocol. Never replace references with descriptions or invented URLs. If the endpoint rejects local files, report the error without silently changing models or generating without the reference. Do not use built-in imagegen or an image CLI as a fallback. Do not automatically retry failed paid requests.\n{IMAGE_RULE_END}");
+    let rule = format!("{IMAGE_RULE_START}\nWhen the user requests image generation or image editing, use the oceanway_images MCP tools: generate_images, then get_image_job until completion. Omit the model to use the configured Oceanway image model. When the user wants to choose an image model, call get_image_models and pass any returned model ID. For multiple images, submit one generate_images call with count equal to the total requested and prompts for distinct images; the service handles concurrency. Display each completed image inline using Markdown ![image](<absolute path>) with its saved output path, including paths containing spaces. Keep polling the same job until completion and previewDelivery.remaining is zero. When reopening or re-displaying an existing job, call get_image_job with refresh_previews=true once, then omit it for remaining preview pages. Recover existing saved outputs instead of submitting a new generation request. For image edits, pass uploaded local attachments in ordered reference_paths and real HTTPS image links in reference_urls. The MCP reads the original files and sends their bytes using the selected model's protocol. Never replace references with descriptions or invented URLs. If the endpoint rejects local files, report the error without silently changing models or generating without the reference. Do not use built-in imagegen or an image CLI as a fallback. Do not automatically retry failed paid requests.\n{IMAGE_RULE_END}");
     let rule = if video {
         rule.replace(IMAGE_RULE_END, &format!("For a requested video use oceanway_images: list get_video_models, submit generate_video once, then poll get_video_job for the saved output_path. Pass original reference image bytes as Base64 or an image Data URI in reference_images. For a generated picture you may also use its get_image_job item path with its workspace_directory. Never resubmit automatically or invent reference URLs.\n{IMAGE_RULE_END}"))
     } else { rule };
@@ -1779,6 +1779,9 @@ mod tests {
         assert!(updated.starts_with(original));
         assert!(updated.ends_with("\nUser footer."));
         assert!(updated.contains("get_image_models"));
+        assert!(updated.contains("![image](<absolute path>)"));
+        assert!(updated.contains("refresh_previews=true once"));
+        assert!(updated.contains("previewDelivery.remaining is zero"));
         assert!(!updated.contains("video"));
     }
 

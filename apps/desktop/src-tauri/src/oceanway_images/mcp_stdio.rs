@@ -139,6 +139,21 @@ struct GetArgs {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct ImageGetArgs {
+    job_id: String,
+    /// Wait for progress or completion: default 20 seconds, maximum 30. Zero returns immediately.
+    #[serde(default = "default_wait_seconds")]
+    #[schemars(range(min = 0, max = 30))]
+    wait_seconds: u64,
+    /// Re-display saved images even if this MCP session already returned their previews.
+    /// Use once when reopening a job or when the user cannot see earlier images;
+    /// continue pagination with false. Reads saved files only; never regenerates.
+    #[serde(default)]
+    refresh_previews: bool,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct JobArgs {
     job_id: String,
 }
@@ -190,7 +205,8 @@ fn tools() -> Vec<Tool> {
              Do not call for analysis-only or prompt-writing requests, or without a generation \
              or edit prompt. Requests may be charged. Poll get_image_job while running and \
              display each completed image as it becomes available, without waiting for the whole \
-             batch; never silently resubmit paid requests.",
+             batch; never silently resubmit paid requests. Show saved files inline in your reply \
+             using Markdown images with the absolute paths (not only text links).",
             JsonObject::new(),
         )
         .with_input_schema::<GenerateArgs>()
@@ -201,11 +217,16 @@ fn tools() -> Vec<Tool> {
              Waits 20 seconds by default, up to 30, and returns counts, saved output paths, \
              previews, request IDs, errors, and warnings. Progress changes can return early. \
              Display completed images while other images are still running. Poll while running. Paused or \
-             interrupted jobs with an accepted remote task resume GET/download only. Unsent queued slots need an explicit retry. \
+             interrupted jobs with an accepted remote task resume GET/download only. Saved images \
+             restore previews after a restart without provider access. Use refresh_previews=true \
+             once to show an earlier job again in the same session. If previewDelivery.remaining \
+             is positive, call again with refresh_previews=false even when generation is completed. \
+             Render each previewDelivery.images path inline as ![image](<absolute path>). \
+             Unsent queued slots need an explicit retry. \
              Cancelling a pending poll also cancels the job's queued work.",
             JsonObject::new(),
         )
-        .with_input_schema::<GetArgs>()
+        .with_input_schema::<ImageGetArgs>()
         .with_annotations(annotations(true, true, false)),
         Tool::new(
             TOOL_NAMES[2],
@@ -251,8 +272,9 @@ struct Session {
     discovery_only: bool,
     closing: AtomicBool,
     operations: AtomicUsize,
-    previews_sent: Mutex<HashSet<(String, usize)>>,
-    outputs_sent: Mutex<HashSet<(String, usize)>>,
+    // Includes reported preview failures so one unavailable file cannot starve
+    // later outputs. Explicit refresh retries delivery, never generation.
+    previews_sent: Mutex<HashSet<(String, usize, usize)>>,
 }
 
 type CancellationGuard = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -518,13 +540,17 @@ impl ImageMcp {
         let ct = context.ct.clone();
         let (active, cancelled) = pending_cancellation(move || ct.is_cancelled());
         let arguments = request.arguments.unwrap_or_default();
+        let mut refresh_previews = false;
         let result = match request.name.as_ref() {
             "generate_images" => match parse(arguments) {
                 Ok(args) => self.generate(args, cancelled.clone()).await,
                 Err(message) => Err(message),
             },
-            "get_image_job" => match parse(arguments) {
-                Ok(args) => self.get(args, context).await,
+            "get_image_job" => match parse::<ImageGetArgs>(arguments) {
+                Ok(args) => {
+                    refresh_previews = args.refresh_previews;
+                    self.get(GetArgs { job_id: args.job_id, wait_seconds: args.wait_seconds }, context).await
+                }
                 Err(message) => Err(message),
             },
             "cancel_image_job" => match parse::<JobArgs>(arguments) {
@@ -541,7 +567,7 @@ impl ImageMcp {
         let response = match result {
             Ok(job) => {
                 let session = self.session.clone();
-                match blocking(move || render_job(job, &session)).await {
+                match blocking(move || render_job_with_refresh(job, &session, refresh_previews)).await {
                     Ok(result) => result,
                     Err(message) => tool_error(message),
                 }
@@ -550,6 +576,11 @@ impl ImageMcp {
         };
         if cancelled() {
             if let Some(id) = job_id {
+                // Rendering is not acknowledgement. A cancelled response must
+                // not suppress its previews on the next successful poll.
+                if let Ok(mut sent) = self.session.previews_sent.lock() {
+                    sent.retain(|(job_id, _, _)| job_id != &id);
+                }
                 let _ = self.cancel_job(id).await;
             }
             // Keep the engine predicate armed if cancellation raced with rendering.
@@ -677,55 +708,83 @@ fn thumbnail(data_url: &str) -> Option<String> {
     Some(STANDARD.encode(output.into_inner()))
 }
 
-fn render_job(mut job: ImageJob, session: &Session) -> Result<CallToolResult, String> {
+#[cfg(test)]
+fn render_job(job: ImageJob, session: &Session) -> Result<CallToolResult, String> {
+    render_job_with_refresh(job, session, false)
+}
+
+fn render_job_with_refresh(mut job: ImageJob, session: &Session, refresh: bool) -> Result<CallToolResult, String> {
     let mut images = Vec::new();
+    let mut delivered = Vec::new();
+    let mut errors = Vec::new();
+    let mut handled = Vec::new();
     let mut bytes = 0;
     let mut sent = session
         .previews_sent
         .lock()
         .map_err(|_| "Could not prepare image previews.")?;
+    if refresh {
+        sent.retain(|(job_id, _, _)| job_id != &job.id);
+    }
     for item in &mut job.items {
         let preview = item.preview_data_url.take();
-        let identity = (job.id.clone(), item.index);
-        if item.status == "succeeded" && !sent.contains(&identity) && images.len() < MAX_PREVIEWS {
-            if let Some(data) = preview.as_deref().and_then(thumbnail) {
-                if bytes + data.len() <= RESPONSE_PREVIEW_LIMIT {
+        if item.status != "succeeded" { continue; }
+        for (position, output) in item.outputs.iter().enumerate() {
+            let identity = (job.id.clone(), item.index, position);
+            if sent.contains(&identity) || handled.len() >= MAX_PREVIEWS { continue; }
+            // The bounded in-memory cache is only an optimization. Old outputs,
+            // extra outputs and recovered manifests rebuild from verified files.
+            let cached = if position == 0 { preview.as_deref().and_then(thumbnail) } else { None };
+            let data = cached.map(Ok).unwrap_or_else(|| {
+                super::image_api::restore_output_preview(Path::new(&job.output_directory), item, position)
+                    .and_then(|preview| thumbnail(&preview).ok_or_else(|| "Could not encode the saved image preview.".into()))
+            });
+            match data {
+                Ok(data) if bytes + data.len() <= RESPONSE_PREVIEW_LIMIT => {
                     bytes += data.len();
                     images.push(ContentBlock::image(data, "image/png"));
-                    sent.insert(identity);
+                    delivered.push(json!({"index":item.index,"outputIndex":position,"path":output.path}));
                 }
+                Ok(_) => continue,
+                Err(message) => errors.push(json!({"index":item.index,"outputIndex":position,"message":message})),
             }
+            handled.push(identity);
         }
     }
-    drop(sent);
-    let outputs = job
-        .items
-        .iter()
-        .filter(|item| item.status == "succeeded" && item.path.is_some())
-        .map(|item| (job.id.clone(), item.index))
-        .collect::<Vec<_>>();
+    let remaining = job.items.iter().filter(|item| item.status == "succeeded")
+        .flat_map(|item| (0..item.outputs.len()).map(move |position| (item.index, position)))
+        .filter(|(index, position)| {
+            let key = (job.id.clone(), *index, *position);
+            !sent.contains(&key) && !handled.contains(&key)
+        }).count();
     // The engine owns credential redaction. Preserve its diagnostic evidence;
     // only remove duplicated preview data URLs from the structured job.
-    let value = serde_json::to_value(job).map_err(|_| "Could not serialize the image job.")?;
+    let mut value = serde_json::to_value(job).map_err(|_| "Could not serialize the image job.")?;
+    value["previewDelivery"] = json!({"images":delivered,"remaining":remaining,"errors":errors});
+    value["displayInstructions"] = json!("Show each saved image inline using its absolute path: ![image](<absolute path>). Do not return only a text link or Base64 text. Keep polling this job while running or previewDelivery.remaining > 0. Use refresh_previews=true once when reopening or re-displaying; then false for further pages. A preview error never requires a new generation request.");
     let mut result = CallToolResult::structured(value);
-    result.content.extend(images);
-    session
-        .outputs_sent
-        .lock()
-        .map_err(|_| "Could not track delivered image results.")?
-        .extend(outputs);
+    if !images.is_empty() {
+        // Codex prioritizes structuredContent over content[] and can discard
+        // images when both are present (openai/codex#10334). Keep the complete
+        // job JSON in its text block, with standard PNG blocks first for hosts
+        // that only display a leading image. Text-only replies keep both forms.
+        result.structured_content = None;
+        images.extend(result.content);
+        result.content = images;
+    }
+    sent.extend(handled);
     Ok(result)
 }
 
 fn has_new_outputs(job: &ImageJob, session: &Session) -> Result<bool, String> {
     let delivered = session
-        .outputs_sent
+        .previews_sent
         .lock()
         .map_err(|_| "Could not inspect delivered image results.")?;
     Ok(job.items.iter().any(|item| {
         item.status == "succeeded"
             && item.path.is_some()
-            && !delivered.contains(&(job.id.clone(), item.index))
+            && (0..item.outputs.len()).any(|position| !delivered.contains(&(job.id.clone(), item.index, position)))
     }))
 }
 
@@ -842,6 +901,14 @@ pub async fn check(executable: &Path, home: &Path) -> Result<McpCheck, String> {
 mod tests {
     use super::super::image_api::{ImageItem, ImageOutput};
     use super::*;
+
+    fn job_value(result: &CallToolResult) -> serde_json::Value {
+        if let Some(value) = &result.structured_content { return value.clone(); }
+        result.content.iter().find_map(|block| match block {
+            ContentBlock::Text(text) => serde_json::from_str(&text.text).ok(),
+            _ => None,
+        }).expect("image responses preserve the complete job JSON text")
+    }
 
     fn sample_job() -> ImageJob {
         ImageJob {
@@ -1024,7 +1091,7 @@ mod tests {
         let session = Session::default();
         let first = render_job(job.clone(), &session).unwrap();
         assert_eq!(first.content.len(), 2);
-        let ContentBlock::Image(preview) = &first.content[1] else {
+        let ContentBlock::Image(preview) = &first.content[0] else {
             panic!("missing preview")
         };
         let bytes = STANDARD.decode(&preview.data).unwrap();
@@ -1033,7 +1100,13 @@ mod tests {
         assert!(decoded.width() <= 256 && decoded.height() <= 256);
         let json = serde_json::to_string(&first).unwrap();
         assert!(!json.contains("previewDataUrl"));
-        assert_eq!(first.structured_content.as_ref(), Some(&expected));
+        assert!(first.structured_content.is_none(), "structuredContent shadows images in Codex");
+        let mut actual = job_value(&first);
+        assert_eq!(actual.as_object_mut().unwrap().remove("previewDelivery").unwrap(),
+            json!({"images":[{"index":1,"outputIndex":0,"path":"image.png"}],"remaining":0,"errors":[]}));
+        assert!(actual.as_object_mut().unwrap().remove("displayInstructions").unwrap()
+            .as_str().unwrap().contains("refresh_previews=true"));
+        assert_eq!(actual, expected);
         assert_eq!(render_job(job, &session).unwrap().content.len(), 1);
         assert!(thumbnail(&"x".repeat(PREVIEW_SOURCE_LIMIT + 1)).is_none());
         assert!(thumbnail("data:image/png;base64,invalid").is_none());
@@ -1168,10 +1241,14 @@ mod tests {
         job.total = job.items.len();
         job.completed = job.total;
         let session = Session::default();
-        for _ in 0..2 {
+        job.status = "running".into();
+        for page in 0..2 {
+            assert!(has_new_outputs(&job, &session).unwrap());
             let result = render_job(job.clone(), &session).unwrap();
+            assert_eq!(job_value(&result)["previewDelivery"]["remaining"], (1 - page) * MAX_PREVIEWS);
             assert_eq!(result.content.len(), MAX_PREVIEWS + 1);
         }
+        assert!(!has_new_outputs(&job, &session).unwrap());
         assert_eq!(render_job(job, &session).unwrap().content.len(), 1);
     }
 
@@ -1313,7 +1390,7 @@ mod tests {
         )).await.unwrap();
         assert_ne!(generated.is_error, Some(true));
         let initial: ImageJob =
-            serde_json::from_value(generated.structured_content.unwrap()).unwrap();
+            serde_json::from_value(job_value(&generated)).unwrap();
         assert_eq!(initial.completed, 0);
         fast_ready.store(true, Ordering::SeqCst);
         timeout(Duration::from_secs(5), async {
@@ -1342,7 +1419,7 @@ mod tests {
             .unwrap();
         assert_ne!(partial.is_error, Some(true));
         let returned: ImageJob =
-            serde_json::from_value(partial.structured_content.unwrap()).unwrap();
+            serde_json::from_value(job_value(&partial)).unwrap();
         assert_eq!((returned.completed, returned.total), (1, 2));
         assert_eq!(
             partial
@@ -1376,7 +1453,7 @@ mod tests {
                 .unwrap()
                 .unwrap();
             let returned: ImageJob =
-                serde_json::from_value(completed.structured_content.unwrap()).unwrap();
+                serde_json::from_value(job_value(&completed)).unwrap();
             assert_eq!((returned.completed, returned.total), (2, 2));
             assert_eq!(
                 completed
