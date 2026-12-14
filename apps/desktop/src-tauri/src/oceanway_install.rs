@@ -146,26 +146,51 @@ fn mark_ready(id:&str,package:Package,path:PathBuf,cancel:&AtomicBool)->Result<(
     job.package=Some((package,path));Ok(())
 }
 async fn download(id:&str, app:&str, cancel:Arc<AtomicBool>)->Result<(),String> {
-    if installed(app).await? {update(id,"installed",0,0,"应用已安装，可以继续配置");return Ok(());}
+    if installed(app).await? {
+        if app == "claude-desktop" { crate::claude_desktop_runtime::ensure_with_cancel(cancel.clone()).await?; }
+        update(id,"installed",0,0,"应用已安装，可以继续配置");return Ok(());
+    }
     download_package(id, app, cancel, &cache_root(), BASE, std::env::consts::OS, std::env::consts::ARCH).await
 }
 
 async fn download_package(id:&str, app:&str, cancel:Arc<AtomicBool>, root:&Path, base:&str, platform:&str, arch:&str)->Result<(),String> {
     check_cancel(&cancel)?;
     let cached_root=root.to_path_buf();let cached_app=app.to_string();
-    if let Some((package,path))=tauri::async_runtime::spawn_blocking(move || cached_package(&cached_root,&cached_app)).await.map_err(|e|e.to_string())? {
-        check_system(&package)?;
-        return mark_ready(id,package,path,&cancel);
+    let cached = tauri::async_runtime::spawn_blocking(move || cached_package(&cached_root,&cached_app)).await.map_err(|e|e.to_string())?;
+    // Refresh the CLI channel before reusing a previously downloaded installer.
+    if app != "claude" {
+        if let Some((package,path)) = &cached {
+            check_system(package)?;
+            return mark_ready(id,package.clone(),path.clone(),&cancel);
+        }
     }
     let client=reqwest::Client::builder().connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(1800))
         .redirect(reqwest::redirect::Policy::none()).build().map_err(|e|e.to_string())?;
-    let response=tokio::time::timeout(Duration::from_secs(25),client.get(format!("{base}manifest.json")).send()).await
-        .map_err(|_|"下载服务响应超时，请重试")?.map_err(|_|"无法连接 Oceanway 下载服务，请检查网络后重试")?.error_for_status().map_err(|e|format!("无法读取安装包信息：{e}"))?;
-    if response.content_length().unwrap_or(0)>256*1024 {return Err("安装清单异常".into());}
-    let bytes=tokio::time::timeout(Duration::from_secs(25),response.bytes()).await.map_err(|_|"安装清单读取超时")?.map_err(|e|e.to_string())?;
-    if bytes.len()>256*1024 {return Err("安装清单异常".into());}
-    let manifest=serde_json::from_slice(&bytes).map_err(|_|"安装清单格式无效")?;
-    let package=select_package(manifest,app,platform,arch)?;
+    let latest: Result<Package,String> = async {
+        let response=tokio::time::timeout(Duration::from_secs(25),client.get(format!("{base}manifest.json")).send()).await
+            .map_err(|_|"下载服务响应超时，请重试")?.map_err(|_|"无法连接 Oceanway 下载服务，请检查网络后重试")?.error_for_status().map_err(|e|format!("无法读取安装包信息：{e}"))?;
+        if response.content_length().unwrap_or(0)>256*1024 {return Err("安装清单异常".into());}
+        let bytes=tokio::time::timeout(Duration::from_secs(25),response.bytes()).await.map_err(|_|"安装清单读取超时")?.map_err(|e|e.to_string())?;
+        if bytes.len()>256*1024 {return Err("安装清单异常".into());}
+        let manifest=serde_json::from_slice(&bytes).map_err(|_|"安装清单格式无效")?;
+        select_package(manifest,app,platform,arch)
+    }.await;
+    let package=match latest {
+        Ok(package) => package,
+        Err(e) => {
+            if let Some((package,path)) = cached {
+                check_system(&package)?;
+                return mark_ready(id,package,path,&cancel);
+            }
+            return Err(e);
+        }
+    };
+    if let Some((previous,path)) = cached {
+        if previous.sha256 == package.sha256 {
+            check_system(&package)?;
+            return mark_ready(id,package,path,&cancel);
+        }
+    }
     check_system(&package)?;
     check_cancel(&cancel)?;
     let path=package_path(root,&package);
@@ -249,7 +274,16 @@ pub async fn oceanway_check_install(id:String)->Result<InstallStatus,String> {
         (job.status.app_id.clone(),previous,count)
     };
     match installed(&app).await {
-        Ok(true)=>update(&id,"installed",count,count,"已检测到应用，安装完成，可以继续配置 Oceanway。"),
+        Ok(true)=> {
+            if app == "claude-desktop" {
+                update(&id,"installing",0,0,"正在准备 Claude Desktop 启动组件…");
+                if let Err(e) = crate::claude_desktop_runtime::ensure().await {
+                    update(&id,"failed",0,0,&e);
+                    return oceanway_get_install(id);
+                }
+            }
+            update(&id,"installed",count,count,"已检测到应用，安装完成，可以继续配置 Oceanway。");
+        }
         Ok(false)=>update(&id,&previous,count,count,"尚未检测到应用，请先完成安装，再点击“检测安装结果”。"),
         Err(e)=>{update(&id,&previous,count,count,"安装检测未完成，请重试。");if let Ok(mut guard)=jobs().lock(){if let Some(job)=guard.get_mut(&id){job.status.action_error=Some(e);}}}
     }
@@ -453,6 +487,47 @@ mod tests {
         let id=uuid::Uuid::new_v4().to_string();
         jobs().lock().unwrap().insert(id.clone(),Job{status:InstallStatus{id:id.clone(),app_id:p.app.clone(),stage:"verifying".into(),downloaded:0,total:0,message:String::new(),action_error:None},cancel:Arc::new(AtomicBool::new(false)),package:None});
         mark_ready(&id,p,path,&AtomicBool::new(false)).unwrap();id
+    }
+    #[tokio::test]
+    #[serial_test::serial(oceanway_download_jobs)]
+    async fn claude_refreshes_stable_package_and_reuses_verified_cache_when_offline() {
+        use std::net::TcpListener;
+        let root = tempfile::tempdir().unwrap();
+        let mut old = package(std::env::consts::ARCH);
+        old.app = "claude".into(); old.platform = std::env::consts::OS.into();
+        old.architecture = match std::env::consts::ARCH {"x86_64"=>"x64","aarch64"=>"arm64",v=>v}.into();
+        old.install = "native-binary".into(); old.filename = "claude-old.exe".into();
+        old.size = 4; old.sha256 = format!("{:x}",Sha256::digest(b"old!"));
+        let old_path = package_path(root.path(), &old);
+        std::fs::create_dir_all(old_path.parent().unwrap()).unwrap();
+        std::fs::write(&old_path,b"old!").unwrap();
+        std::fs::write(root.path().join("claude/package.json"),serde_json::to_vec(&old).unwrap()).unwrap();
+        let mut new = old.clone(); new.filename = "claude-new.exe".into();
+        new.sha256 = format!("{:x}",Sha256::digest(b"new!"));
+        let response = serde_json::to_vec(&serde_json::json!({"packages":[new]})).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/",listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            for (expected,body) in [("GET /manifest.json ",response),("GET /claude-new.exe ",b"new!".to_vec())] {
+                let (mut stream,_) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                let mut request = [0u8;4096]; let n = stream.read(&mut request).unwrap();
+                assert!(String::from_utf8_lossy(&request[..n]).starts_with(expected));
+                write!(stream,"HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",body.len()).unwrap();
+                stream.write_all(&body).unwrap();
+            }
+        });
+        let (job,cancel) = register_download("claude").unwrap();
+        download_package(&job.id,"claude",cancel.unwrap(),root.path(),&base,std::env::consts::OS,std::env::consts::ARCH).await.unwrap();
+        server.join().unwrap();
+        let (_,path) = cached_package(root.path(),"claude").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(),b"new!");
+        assert_eq!(std::fs::read(&old_path).unwrap(),b"old!");
+        jobs().lock().unwrap().remove(&job.id);
+        let (offline,cancel) = register_download("claude").unwrap();
+        download_package(&offline.id,"claude",cancel.unwrap(),root.path(),&base,std::env::consts::OS,std::env::consts::ARCH).await.unwrap();
+        assert_eq!(oceanway_get_install(offline.id.clone()).unwrap().stage,"ready");
+        jobs().lock().unwrap().remove(&offline.id);
     }
     #[test] fn download_completion_waits_for_the_user_and_allows_another_download() {
         let (_temp,p,path)=fixture();let id=ready_job(p,path.clone());

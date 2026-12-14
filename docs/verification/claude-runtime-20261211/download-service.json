@@ -1,0 +1,49 @@
+{
+  "checked_at": "2026-12-11T10:14:21.039155+00:00",
+  "client_http_proxy": false,
+  "manifest_status": 200,
+  "terminal_packages": [
+    {
+      "app": "claude",
+      "platform": "windows",
+      "architecture": "x64",
+      "filename": "claude-code-2.1.332-win32-x64-claude.exe",
+      "version": "2.1.332",
+      "sha256": "e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320",
+      "size": 403083424
+    },
+    {
+      "app": "claude",
+      "platform": "windows",
+      "architecture": "arm64",
+      "filename": "claude-code-2.1.332-win32-arm64-claude.exe",
+      "version": "2.1.332",
+      "sha256": "3e5f5a60279364592f2be7b35a7812f8474e5c8ac809203ceb0a4b12bcd02f32",
+      "size": 389167264
+    },
+    {
+      "app": "claude",
+      "platform": "macos",
+      "architecture": "arm64",
+      "filename": "claude-code-2.1.332-darwin-arm64-claude",
+      "version": "2.1.332",
+      "sha256": "5b8214f8f082f3187420b27b4063b9b4f4d9412cd66ea436d6d1966ad582700f",
+      "size": 383795280
+    },
+    {
+      "app": "claude",
+      "platform": "macos",
+      "architecture": "x64",
+      "filename": "claude-code-2.1.332-darwin-x64-claude",
+      "version": "2.1.332",
+      "sha256": "3ceb285194091d45b150561ac5d58ab5a58cddcdc6d086f883039a652c037cfa",
+      "size": 397278064
+    }
+  ],
+  "desktop_component": {
+    "status": 206,
+    "content_range": "bytes 0-31/150971625",
+    "final_url": "https://api.ocean-way.top/downloads/agents/claude-runtime/2.1.335/win32-x64/claude.exe.zst",
+    "bytes_read": 32
+  }
+}

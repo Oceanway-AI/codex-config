@@ -21,6 +21,11 @@ use crate::provider::{ClaudeDesktopMode, Provider};
 pub const PROFILE_ID: &str = "00000000-0000-4000-8000-000000157210";
 pub const PROFILE_NAME: &str = "Oceanway Config";
 
+pub(crate) fn runtime_data_dir() -> Result<PathBuf, String> {
+    current_platform_paths().map_err(|e| e.to_string())?.threep_config_path.parent()
+        .map(Path::to_path_buf).ok_or_else(|| "Claude Desktop 数据目录无效".into())
+}
+
 pub(crate) fn oceanway_backup_paths() -> Result<Vec<PathBuf>, AppError> {
     let paths = current_platform_paths()?;
     Ok(vec![paths.normal_config_path, paths.threep_config_path, paths.profile_path, paths.meta_path])

@@ -1,0 +1,97 @@
+{
+  "version": "2.1.335",
+  "manifest": {
+    "version": "2.1.335",
+    "manifestSignatureEnforcement": "flag",
+    "commit": "fe3dd25ac08756325bbf665f90ef57876334df49",
+    "buildDate": "2026-12-02T20:57:21Z",
+    "platforms": {
+      "darwin-arm64": {
+        "binary": "claude.zst",
+        "checksum": "8b8c1ed2c31b2343edf17f55f2edf7c41185006456d36cb83430a043e9bf1625",
+        "size": 137359771,
+        "bundle": {
+          "checksum": "b86f1352acdc2fe831f7b57c7d8cf95996dcf2e7dbdde70b618c116fb778c181",
+          "size": 137375653
+        }
+      },
+      "darwin-x64": {
+        "binary": "claude.zst",
+        "checksum": "02002cbeee57591edc53077e9303b93584f2fde531b84fa5ce1c3fd038baf567",
+        "size": 145434535,
+        "bundle": {
+          "checksum": "9ad37478a307f8a578b87cd94fe931d49d49652f8e19f948d91dd81cfac52360",
+          "size": 145449239
+        }
+      },
+      "linux-arm64": {
+        "binary": "claude.zst",
+        "checksum": "5a180a546560a4707e0c8a3093a80aad811d0c921343a03b5e5ac33e36845a8f",
+        "size": 145837872
+      },
+      "linux-x64": {
+        "binary": "claude.zst",
+        "checksum": "e72c0f72b1e357de364e312490db555d1b82818cdbe7304842b9ebdb8d92143c",
+        "size": 149083026
+      },
+      "linux-arm64-musl": {
+        "binary": "claude.zst",
+        "checksum": "74ff3ae848af72139e87dcd08a643bf8355b3c0a52e2ab33b1f0fa7a9478115b",
+        "size": 140096710
+      },
+      "linux-x64-musl": {
+        "binary": "claude.zst",
+        "checksum": "46f5ae50264343e48e9fa3536639cf81e7b5f1f8152a606c5072aca1c201db03",
+        "size": 142848888
+      },
+      "win32-x64": {
+        "binary": "claude.exe.zst",
+        "checksum": "b4d854cb6e07653fc991876cd5af2fbf848ffdc2a6e1fea49672671a3c5af550",
+        "size": 150971625
+      },
+      "win32-arm64": {
+        "binary": "claude.exe.zst",
+        "checksum": "9277396edd22b85040a1d89de29213fce0ae957e4866bd731b0f78a8ca26d0b7",
+        "size": 146532124
+      }
+    },
+    "sdkCompat": {
+      "testedWrapperVersions": [
+        "0.3.303",
+        "0.3.304",
+        "0.3.305",
+        "0.3.306",
+        "0.3.307",
+        "0.3.308",
+        "0.3.309",
+        "0.3.310",
+        "0.3.311",
+        "0.3.312",
+        "0.3.314",
+        "0.3.315",
+        "0.3.316",
+        "0.3.317",
+        "0.3.318",
+        "0.3.319",
+        "0.3.321",
+        "0.3.322",
+        "0.3.323",
+        "0.3.324",
+        "0.3.325",
+        "0.3.326",
+        "0.3.327",
+        "0.3.328",
+        "0.3.329",
+        "0.3.330",
+        "0.3.331",
+        "0.3.332",
+        "0.3.333",
+        "0.3.334"
+      ],
+      "harnessSchema": 1
+    }
+  },
+  "baseUrl": "https://downloads.claude.ai/claude-code-releases",
+  "sdkWrapperVersion": "0.3.335",
+  "sdkCoreHasSessionInfo": true
+}

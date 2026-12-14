@@ -5,6 +5,7 @@ mod app_config;
 mod app_store;
 mod auto_launch;
 mod claude_desktop_config;
+mod claude_desktop_runtime;
 mod claude_mcp;
 mod claude_plugin;
 mod codex_config;
@@ -1458,6 +1459,9 @@ pub fn run() {
             oceanway::oceanway_detect_apps,
             oceanway::oceanway_apply_config,
             oceanway::oceanway_launch_app,
+            claude_desktop_runtime::oceanway_prepare_claude_desktop,
+            claude_desktop_runtime::oceanway_claude_desktop_runtime_status,
+            claude_desktop_runtime::oceanway_cancel_claude_desktop_runtime,
             oceanway_install::oceanway_start_install,
             oceanway_install::oceanway_get_install,
             oceanway_install::oceanway_cancel_install,

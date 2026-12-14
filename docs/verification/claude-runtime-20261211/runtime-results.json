@@ -1,0 +1,53 @@
+[
+  {
+    "profile": "isolated-latest",
+    "component_dir": "claude-code/2.1.335/b4d854cb6e07",
+    "verified": "b4d854cb6e07653fc991876cd5af2fbf848ffdc2a6e1fea49672671a3c5af550",
+    "payload": {
+      "sha256": "4aae08c238a535bc3671ef0d0745a18dafe5f237c008b33bbb48b7b27bfecd49",
+      "size": 422021280
+    }
+  },
+  {
+    "profile": "isolated-old",
+    "component_dir": "claude-code/2.1.309/9078b9c1d466",
+    "verified": "9078b9c1d466965d3faee8d13128f03d79b61794fb2130255ca1f5eab84e602c",
+    "payload": {
+      "sha256": "5441781f2b6bbd07354b4a74560ee88c68c9bf05d6db3c7e24c452c91673dc53",
+      "size": 298624160
+    }
+  },
+  {
+    "profile": "isolated-mac-arm",
+    "component_dir": "claude-code/2.1.335/b86f1352acdc",
+    "verified": "b86f1352acdc2fe831f7b57c7d8cf95996dcf2e7dbdde70b618c116fb778c181",
+    "payload": {
+      "sha256": "ae8a944434afd6ea0ed0f411ba2d1302abf3a866fa5df270984b07a5a49627c5",
+      "size": 404288672
+    }
+  },
+  {
+    "profile": "isolated-mac-intel",
+    "component_dir": "claude-code/2.1.335/9ad37478a307",
+    "verified": "9ad37478a307f8a578b87cd94fe931d49d49652f8e19f948d91dd81cfac52360",
+    "payload": {
+      "sha256": "1e945d853956f554553581e0bf05ba171faa872304297288b4f31fcf134f8126",
+      "size": 418374480
+    }
+  },
+  {
+    "source": "desktop-18.35363.2.asar",
+    "sha256": "7a0c69b5f22e9cd689c980bc5dc2b236d73f89f403ee68530074b90b46803748",
+    "size": 117571824
+  },
+  {
+    "source": "desktop-4.4212.0.asar",
+    "sha256": "f0058d0b13c4787a2f2c1684bbb48b7352efffc68a1e35d8ca574698afa90a63",
+    "size": 57748956
+  },
+  {
+    "source": "cli-stable.exe",
+    "sha256": "e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320",
+    "size": 403083424
+  }
+]

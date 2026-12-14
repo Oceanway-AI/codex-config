@@ -33,16 +33,20 @@ for app, name, base, names, version in [
         entries.append(dict(app=app, name=name, platform=platform, architecture=arch,
                             filename=f'{app}-{target}{Path(original).suffix}', source=base+original, version=version))
 
-for target, sha in {
-    'win32-x64': 'e896a9d8da519353a49bf69ca4a695ba7e09067752687c675b3969041e632d52',
-    'darwin-arm64': '64c327e92b2c5e0f78c0a980c5a518121e1f0d140ca771ca5dd4488d1a2dcb3f',
-    'darwin-x64': '203d22fbafdab9f6b0cda962ec573e32ab970894c63b1dfb0409378f28b9c344',
-}.items():
-    platform, arch = target.split('-')
-    exe = 'claude.exe' if platform == 'win32' else 'claude'
-    entries.append(dict(app='claude', name='Claude Code', platform='windows' if platform=='win32' else 'macos',
-                        architecture=arch, filename=f'claude-code-{target}-{exe}', version='2.1.316',
-                        source=f'https://downloads.claude.ai/claude-code-releases/2.1.316/{target}/{exe}', expectedSha256=sha, install='native-binary'))
+# Resolve the official stable channel instead of pinning an obsolete CLI.
+import importlib.util
+import urllib.request
+spec = importlib.util.spec_from_file_location('claude_sync', Path(__file__).with_name('sync-claude.py'))
+claude_sync = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(claude_sync)
+cli_version = claude_sync.version(urllib.request.urlopen(claude_sync.ORIGIN + '/stable', timeout=20).read(128).decode().strip())
+cli_manifest = json.load(urllib.request.urlopen(f'{claude_sync.ORIGIN}/{cli_version}/manifest.json', timeout=20))
+for item in claude_sync.assets(cli_manifest, False):
+    platform, arch = item['target'].split('-')
+    entries.append(dict(app='claude', name='Claude Code', platform='windows' if platform == 'win32' else 'macos',
+                        architecture=arch, filename=f"claude-code-{item['version']}-{item['target']}-{item['name']}",
+                        version=item['version'], source=item['source'], expectedSha256=item['sha256'], install='native-binary'))
+
 
 def fetch(entry):
     dest = root / entry['filename']
