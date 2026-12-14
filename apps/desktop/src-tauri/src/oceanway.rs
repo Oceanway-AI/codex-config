@@ -229,7 +229,7 @@ fn resolve_key(input: &str, base: &str) -> Result<String, String> {
     }
 }
 
-const OFFERING_PATH: &str = "/api/platform/v1/public/offering";
+const MODEL_SUMMARIES_PATH: &str = "/api/platform/v1/public/model-catalog/summaries";
 
 async fn catalog_json(request: reqwest::RequestBuilder, stage: &str, limit: usize) -> Result<Value, String> {
     let describe_network = |e: reqwest::Error| {
@@ -280,9 +280,10 @@ async fn discover_catalog(client: &reqwest::Client, key: &str, base: &str, origi
     let mut models = parse_models(&payload).map_err(|e| format!("{stage}：{e}"))?;
     let mut warning = None;
     if let Some(origin) = origin {
-        let stage = format!("读取模型兼容信息（GET {OFFERING_PATH}）");
-        let offering = catalog_json(client.get(format!("{origin}{OFFERING_PATH}")), &stage, 32 << 20).await;
-        warning = offering.and_then(|payload| attach_model_protocols(&mut models, &payload)
+        let stage = format!("读取模型兼容信息（GET {MODEL_SUMMARIES_PATH}）");
+        let summaries = tokio::time::timeout(Duration::from_secs(60), model_summaries(client, origin))
+            .await.unwrap_or_else(|_| Err(format!("{stage}：读取完整模型目录超时，请重试")));
+        warning = summaries.and_then(|rows| attach_model_protocols(&mut models, &json!({"data":{"models":rows}}))
             .map_err(|e| format!("{stage}：{e}"))).err();
     }
     Ok(ModelCatalog {
@@ -292,6 +293,54 @@ async fn discover_catalog(client: &reqwest::Client, key: &str, base: &str, origi
         models,
         checked_at: chrono::Utc::now().to_rfc3339(),
     })
+}
+
+async fn model_summaries(client: &reqwest::Client, origin: &str) -> Result<Vec<Value>, String> {
+    let stage = format!("读取模型兼容信息（GET {MODEL_SUMMARIES_PATH}）");
+    let mut rows = Vec::new();
+    let mut cursor = String::new();
+    let mut seen_cursors = HashSet::new();
+    let mut revision = None;
+    for _ in 0..100 {
+        // The public summary describes capabilities, never Key permissions.
+        // The server can return fewer than `limit` rows while has_more is true.
+        let mut request = client.get(format!("{origin}{MODEL_SUMMARIES_PATH}"))
+            .query(&[("limit", "30")]);
+        if !cursor.is_empty() {
+            request = request.query(&[("cursor", cursor.as_str())]);
+        }
+        let payload = catalog_json(request, &stage, 4 << 20).await?;
+        let data = &payload["data"];
+        if payload["success"] != true || data["state"] != "summary" {
+            return Err(format!("{stage}：JSON 缺少有效的 data.state=summary"));
+        }
+        let page_revision = data["catalog_revision"].as_str().filter(|value| !value.is_empty())
+            .ok_or_else(|| format!("{stage}：模型目录缺少版本"))?;
+        if revision.as_deref().is_some_and(|value| value != page_revision) {
+            return Err(format!("{stage}：模型目录已更新，请重新获取模型"));
+        }
+        revision = Some(page_revision.to_owned());
+        let items = data["items"].as_array().ok_or_else(|| format!("{stage}：JSON 缺少 data.items 数组"))?;
+        // Keep only the fields used for model selection instead of retaining the
+        // request schemas and pricing data returned with each summary.
+        rows.extend(items.iter().map(|row| json!({
+            "model_name": row["model_name"], "model_type": row["model_type"],
+            "supported_protocols": row["supported_protocols"],
+            "invocation_status": row["invocation_status"],
+        })));
+        match data["has_more"].as_bool() {
+            Some(false) => return Ok(rows),
+            Some(true) => {
+                cursor = data["next_cursor"].as_str().filter(|value| !value.is_empty())
+                    .ok_or_else(|| format!("{stage}：模型目录缺少下一页游标"))?.to_owned();
+                if !seen_cursors.insert(cursor.clone()) {
+                    return Err(format!("{stage}：模型目录返回重复的分页游标"));
+                }
+            }
+            None => return Err(format!("{stage}：JSON 缺少 data.has_more")),
+        }
+    }
+    Err(format!("{stage}：模型目录分页过多"))
 }
 
 fn capability_origin(base: &str) -> Option<&'static str> {
@@ -1400,6 +1449,105 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn oceanway_catalog_discovers_new_models_across_all_summary_pages() {
+        use axum::{extract::Query, http::HeaderMap, routing::get, Json, Router};
+        use std::{collections::HashMap, sync::{Arc, atomic::{AtomicUsize, Ordering}}};
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        let server = Router::new()
+            .route("/v1/models", get(|headers: HeaderMap| async move {
+                assert_eq!(headers["authorization"], "Bearer fixture-key");
+                Json(json!({"data":[
+                    {"id":"gpt-6.3-astra"}, {"id":"minimax-m4"}, {"id":"gpt-image-2"},
+                    {"id":"media-alias","model_type":"image"}, {"id":"private-alias"}
+                ]}))
+            }))
+            .route(MODEL_SUMMARIES_PATH, get(move |headers: HeaderMap, Query(query): Query<HashMap<String, String>>| {
+                let counter = counter.clone();
+                async move {
+                    assert!(headers.get("authorization").is_none());
+                    assert_eq!(query.get("limit").map(String::as_str), Some("30"));
+                    assert!(query.get("model_type").is_none());
+                    let page = counter.fetch_add(1, Ordering::SeqCst);
+                    let items = match page {
+                        0 => {
+                            assert!(query.get("cursor").is_none());
+                            json!([{"model_name":"gpt-6.3-astra","model_type":"text","supported_protocols":["openai-responses","openai-chat"]}])
+                        }
+                        1 => {
+                            assert_eq!(query.get("cursor").map(String::as_str), Some("page/+2="));
+                            json!([{"model_name":"minimax-m4","model_type":"text","supported_protocols":["openai-chat","openai-responses","anthropic-messages"]}])
+                        }
+                        2 => {
+                            assert_eq!(query.get("cursor").map(String::as_str), Some("page/3"));
+                            json!([
+                                {"model_name":"gpt-image-2","model_type":"image","supported_protocols":["openai-images"]},
+                                {"model_name":"media-alias","model_type":"text","supported_protocols":["openai-chat"]},
+                                {"model_name":"not-entitled","model_type":"text","supported_protocols":["openai-chat"]}
+                            ])
+                        }
+                        _ => panic!("Summary discovery continued past the final page"),
+                    };
+                    Json(json!({"success":true,"data":{
+                        "state":"summary","catalog_revision":"catalog-1","items":items,
+                        "has_more":page<2,"next_cursor":if page==0 {"page/+2="} else {"page/3"}
+                    }}))
+                }
+            }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let root = format!("http://{}", listener.local_addr().unwrap());
+        let task = tokio::spawn(async move { axum::serve(listener, server).await.unwrap() });
+        let result = discover_catalog(&reqwest::Client::new(), "fixture-key", &format!("{root}/v1"), Some(&root)).await.unwrap();
+        assert!(result.compatibility_warning.is_none());
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+        assert_eq!(result.models.len(), 5);
+        let text: Vec<_> = result.models.iter().filter(|m| m.model_type.as_deref() == Some("text")).map(|m| m.id.as_str()).collect();
+        assert_eq!(text, ["gpt-6.3-astra", "minimax-m4"]);
+        assert!(result.models.iter().find(|m| m.id == "minimax-m4").unwrap().supported_protocols.as_ref().unwrap().contains(&"anthropic-messages".into()));
+        assert_eq!(result.models.iter().find(|m| m.id == "media-alias").unwrap().model_type.as_deref(), Some("image"));
+        assert_eq!(result.models.iter().find(|m| m.id == "private-alias").unwrap().supported_protocols, Some(vec![]));
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn oceanway_catalog_rejects_incomplete_or_changed_summary_pages() {
+        use axum::{extract::Query, http::HeaderMap, routing::get, Json, Router};
+        use std::collections::HashMap;
+        for (mode, cause) in [
+            ("repeated", "重复"), ("missing-cursor", "下一页游标"),
+            ("revision", "已更新"), ("missing-items", "data.items"),
+            ("missing-more", "data.has_more"), ("missing-revision", "缺少版本"),
+        ] {
+            let server = Router::new()
+                .route("/v1/models", get(|| async { Json(json!({"data":[{"id":"gpt-6.3-astra"}]})) }))
+                .route(MODEL_SUMMARIES_PATH, get(move |headers: HeaderMap, Query(query): Query<HashMap<String, String>>| async move {
+                    assert!(headers.get("authorization").is_none());
+                    let mut data = json!({"state":"summary","catalog_revision":"r1",
+                        "items":[{"model_name":"gpt-6.3-astra","model_type":"text","supported_protocols":["openai-responses"]}],
+                        "has_more":true,"next_cursor":"next"});
+                    match mode {
+                        "missing-cursor" => data["next_cursor"] = json!(""),
+                        "revision" if query.contains_key("cursor") => data["catalog_revision"] = json!("r2"),
+                        "missing-items" => data["items"] = Value::Null,
+                        "missing-more" => data["has_more"] = Value::Null,
+                        "missing-revision" => data["catalog_revision"] = Value::Null,
+                        _ => (),
+                    }
+                    Json(json!({"success":true,"data":data}))
+                }));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let root = format!("http://{}", listener.local_addr().unwrap());
+            let task = tokio::spawn(async move { axum::serve(listener, server).await.unwrap() });
+            let result = discover_catalog(&reqwest::Client::new(), "fixture-key", &format!("{root}/v1"), Some(&root)).await.unwrap();
+            assert!(result.compatibility_warning.as_deref().unwrap().contains(cause), "{mode}");
+            assert_eq!(result.models.len(), 1);
+            // A partial public listing must not be treated as a complete catalog.
+            assert_eq!(result.models[0].model_type, None);
+            task.abort();
+        }
+    }
+
+    #[tokio::test]
     async fn oceanway_catalog_keeps_authorized_models_when_public_metadata_fails() {
         use axum::{http::{HeaderMap, StatusCode}, routing::get, Json, Router};
         let server = Router::new()
@@ -1410,19 +1558,19 @@ mod tests {
             .route("/denied/models", get(|| async { StatusCode::UNAUTHORIZED }))
             .route("/bad-json/models", get(|| async { "{invalid" }))
             .route("/bad-schema/models", get(|| async { Json(json!({"data":{}})) }))
-            .route("/html/api/platform/v1/public/offering", get(|headers: HeaderMap| async move {
+            .route("/html/api/platform/v1/public/model-catalog/summaries", get(|headers: HeaderMap| async move {
                 assert!(headers.get("authorization").is_none());
                 "<html>upstream private body</html>"
             }))
-            .route("/schema/api/platform/v1/public/offering", get(|| async { Json(json!({"data":{}})) }));
+            .route("/schema/api/platform/v1/public/model-catalog/summaries", get(|| async { Json(json!({"data":{}})) }));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let root = format!("http://{}", listener.local_addr().unwrap());
         let task = tokio::spawn(async move { axum::serve(listener, server).await.unwrap() });
         let client = reqwest::Client::new();
-        for (prefix, cause) in [("html","网页"), ("schema","data.models"), ("missing","HTTP 404")] {
+        for (prefix, cause) in [("html","网页"), ("schema","data.state"), ("missing","HTTP 404")] {
             let result = discover_catalog(&client, "fixture-key", &format!("{root}/v1"), Some(&format!("{root}/{prefix}"))).await.unwrap();
             let warning = result.compatibility_warning.unwrap();
-            assert!(warning.contains(OFFERING_PATH) && warning.contains(cause), "{warning}");
+            assert!(warning.contains(MODEL_SUMMARIES_PATH) && warning.contains(cause), "{warning}");
             assert!(!warning.contains("private body"));
             assert_eq!(result.models.len(), 2);
             assert!(!result.video_available);

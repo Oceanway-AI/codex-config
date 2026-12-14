@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import consoleCatalog from "../fixtures/oceanway-catalog-20261214.json";
 import {
   conversationModels,
   compatibleConversationModels,
@@ -8,6 +9,19 @@ import {
 } from "@/components/oceanway/models";
 
 describe("Oceanway model modalities", () => {
+  it("offers every compatible text model from the complete live Console summary", () => {
+    const text = conversationModels(consoleCatalog.models);
+    expect(text).toHaveLength(59);
+    expect(imageModels(consoleCatalog.models)).toHaveLength(10);
+    for (const app of ["codex", "claude", "hermes", "kimi", "dsh"]) {
+      expect(compatibleConversationModels(app, consoleCatalog.models)).toEqual(text);
+    }
+    expect(text).toEqual(expect.arrayContaining(["gpt-6.3-astra", "minimax-m4", "glm-5.4"]));
+    expect(recommendedModel("codex", text)).toBe("gpt-6.3-astra");
+    expect(compatibleConversationModels("claude-desktop", consoleCatalog.models)).toEqual(
+      text.filter((id) => id.startsWith("claude-")),
+    );
+  });
   it("only offers models supported by the agent connection, including compatible other families", () => {
     const catalog = [
       { id: "gpt-6.1-sol", supportedProtocols: ["openai-responses"] },

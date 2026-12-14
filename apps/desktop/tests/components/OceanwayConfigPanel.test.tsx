@@ -19,6 +19,7 @@ vi.mock("@/components/oceanway/AgentInstallProgress", () => ({
 }));
 import liveCatalog from "@/test-fixtures/oceanway-model-catalog.json";
 import liveImageCatalog from "@/test-fixtures/oceanway-image-catalog.json";
+import currentConsoleCatalog from "../fixtures/oceanway-catalog-20261214.json";
 import {
   conversationModels,
   imageModels,
@@ -555,6 +556,27 @@ describe("Oceanway guided configuration", () => {
     expect(recommendedModel("claude", ["gpt-5"])).toBe("");
     expect(imageModels(models)).toEqual(["gpt-image-1"]);
     expect(text).not.toContain("text-embedding-3-large");
+  });
+
+  it("selects new Console models together and saves their original IDs", async () => {
+    vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce(currentConsoleCatalog);
+    const user = userEvent.setup();
+    mount("codex");
+    await connect(user);
+    await expandModel(user, "Codex");
+    const group = screen.getByRole("group", { name: "Codex 对话接入模型" });
+    expect(within(group).getAllByRole("checkbox")).toHaveLength(59);
+    expect(within(group).getByLabelText("接入 Codex 对话 gpt-6.3-astra")).toBeChecked();
+    await user.click(within(group).getByLabelText("接入 Codex 对话 minimax-m4"));
+    expect(within(group).getByLabelText("接入 Codex 对话 minimax-m4")).toBeChecked();
+    expect(screen.getByLabelText("Codex 对话默认模型")).toHaveValue("gpt-6.3-astra");
+    await user.click(screen.getByRole("button", { name: "一键配置" }));
+    await waitFor(() => expect(oceanwayApi.apply).toHaveBeenCalledWith(expect.objectContaining({
+      apps: [expect.objectContaining({
+        appId: "codex", model: "gpt-6.3-astra",
+        models: expect.arrayContaining(["gpt-6.3-astra", "minimax-m4"]),
+      })],
+    })));
   });
 
   it("keeps model choices collapsed but exposes every real family model on demand", async () => {

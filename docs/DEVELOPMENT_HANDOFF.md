@@ -34,7 +34,7 @@ cargo test --manifest-path apps/desktop/src-tauri/src/oceanway_images/test-harne
 
 [release.yml](../.github/workflows/release.yml) 是手动签名发布入口。选择已核对的源码分支或提交，填写用户可见的更新说明。版本取 `apps/desktop/package.json` 并核对 Tauri / Cargo 配置，正式通道只接受 `x.y.z`。三个平台均通过后生成 Release 草稿，包括 Windows EXE、macOS 两种架构 ZIP 与 `.app.tar.gz` 更新包、签名、`latest.json` 和 `SHA256SUMS.txt`。清单指向 `v<版本>` 的固定下载地址。重复执行只替换草稿资产，已公开版本需要递增版本后另发。
 
-更新源为 `https://github.com/Oceanway-AI/codex-config/releases/latest/download/latest.json`。发布负责人核对草稿源码、完整性校验和更新说明，取得发布授权后发布并设为 latest，客户端才可发现该版本。首次安装带更新按钮的客户端后，后续版本可在“设置 → 关于”检查、确认安装并重启。旧版 0.1.3 及之前须手动安装一次。便携版使用下载页面手动更新。
+0.1.6 起更新源为 `https://console.oceanway.tech/docs/get-started/downloads/updates/latest.json`，由 Console 主机的 `oceanway-config-updates.timer` 同步已公开的稳定 Release，校验后发布到独立版本目录。0.1.4/0.1.5 沿内置 GitHub latest 地址获取过渡更新，因此继续保留 GitHub 清单和资产。发布负责人核对草稿源码、完整性校验和更新说明，取得发布授权后发布并设为 latest，再核对 Oceanway 镜像实际版本。用户在“设置 → 关于”检查、确认安装并重启。旧版 0.1.3 及之前须手动安装一次。便携版使用下载页面手动更新。
 
 签名使用仓库 Secret `TAURI_SIGNING_PRIVATE_KEY` 与可选的 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`，公钥固定在 `apps/desktop/src-tauri/tauri.conf.json`。本轮在本机受限配置目录保留私钥备份，不进入源码或制品。换签名密钥前先安排旧公钥客户端升级过渡版本，已有客户端验证信任链需单独核对。普通 PR 构建不读取签名私钥，签名构建使用 `--config src-tauri/tauri.updater.conf.json`。
 

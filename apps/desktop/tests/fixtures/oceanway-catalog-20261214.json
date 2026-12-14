@@ -1,0 +1,892 @@
+{
+  "videoAvailable": true,
+  "baseUrl": "https://console.oceanway.tech/v1",
+  "models": [
+    {
+      "id": "claude-fable-5",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-fable-5-1",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-fable-5-2",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-haiku-4-5-20251001",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-opus-4-5",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-opus-4-5-20251101",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-opus-4-7",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-opus-4-8",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-opus-5",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-sonnet-4-5-20250929",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "supportedProtocols": [
+        "anthropic-messages",
+        "openai-chat",
+        "openai-responses",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "codex-auto-review",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "deepseek-v4-flash",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "deepseek-v4.1-flash",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "deepseek-v4.1-flash-1017",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "doubao-seedance-2-0-260128",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "doubao-seedance-2-0-fast-260128",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "doubao-seedance-2-0-mini-260615",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "doubao-seedance-2-5-260628",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "doubao-seedance-2-5-flash-261115",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "gemini-2.5-flash",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-2.5-flash-lite",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-2.5-flash-thinking",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-3-flash",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-3-flash-preview",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-3-pro-image-preview",
+      "supportedProtocols": [
+        "gemini"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "gemini-3.1-flash-image-preview",
+      "supportedProtocols": [
+        "gemini"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "gemini-3.1-flash-lite",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-3.5-flash-lite",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-4-argon",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-4-carbon",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-4-neon",
+      "supportedProtocols": [
+        "gemini",
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gemini-nano-banana-2.1",
+      "supportedProtocols": [
+        "gemini"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "gemini-omni-1.2-flash",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "glm-5.2",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "glm-5.3",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "glm-5.3-flash",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "glm-5.4",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-5.6-luna",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-5.6-sol",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-5.6-terra",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-6-astra",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-6-luna",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-6-sol",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-6.2-astra",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "gpt-image-2",
+      "supportedProtocols": [
+        "openai-images"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "gpt-image-2.5-flare",
+      "supportedProtocols": [
+        "openai-images"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "gpt-image-2.5-sunburst",
+      "supportedProtocols": [
+        "openai-images"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "gpt-image-2.6-flare",
+      "supportedProtocols": [
+        "openai-images"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "gpt-image-2.6-sunburst",
+      "supportedProtocols": [
+        "openai-images"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "grok-4.5",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "grok-4.6",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "grok-imagine-image",
+      "supportedProtocols": [
+        "openai-images"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "grok-imagine-image-2.0",
+      "supportedProtocols": [
+        "openai-images"
+      ],
+      "modelType": "image"
+    },
+    {
+      "id": "kimi-k3",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "kimi-k3.1-pro",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "minimax-h3-ch01",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "minimax-h3-ch02",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "minimax-h3-highspeed",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "minimax-m3",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "minimax-m3.1-flash",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "minimax-m4",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "muse-video-ch01",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "qwen3.8-flash",
+      "supportedProtocols": [
+        "openai-chat",
+        "openai-responses",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "qwen3.8-max",
+      "supportedProtocols": [
+        "openai-responses",
+        "openai-chat",
+        "anthropic-messages",
+        "gemini"
+      ],
+      "modelType": "text"
+    },
+    {
+      "id": "seedance-2.0-ch01",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.0-ch02",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.0-ch03",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.0-ch04",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.0-fast-ch01",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.0-fast-ch04",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.0-mini-ch01",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.0-mini-ch04",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.5--flash-ch01",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.5-ch01",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.5-ch02",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "seedance-2.5-ch04",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "wan-3.0",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "wan-3.0-ch01",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    },
+    {
+      "id": "wan-3.0-ch03",
+      "supportedProtocols": [
+        "modelark-video",
+        "newapi-video",
+        "openai-video"
+      ],
+      "modelType": "video"
+    }
+  ],
+  "checkedAt": "2026-12-14T14:02:30.136089588+00:00"
+}
