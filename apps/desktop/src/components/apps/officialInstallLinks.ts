@@ -1,3 +1,4 @@
+import { OCEANWAY_DOWNLOAD_ORIGIN } from "@/config/oceanway";
 import type { ToolName } from "./useToolManagement";
 import { settingsApi } from "@/lib/api/settings";
 
@@ -27,7 +28,7 @@ export const OFFICIAL_TOOL_INSTALL_URLS: Record<ToolName, string> = {
 };
 
 export const DESKTOP_DOWNLOAD_BASE =
-  "https://download.oceanway.tech/downloads/agents/";
+  `${OCEANWAY_DOWNLOAD_ORIGIN}/downloads/agents/`;
 
 export function desktopDownloadUrl(
   app: DownloadApp,

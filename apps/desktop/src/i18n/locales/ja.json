@@ -2725,7 +2725,7 @@
     "downloading": "更新をダウンロード中…",
     "upgradeNow": "アプリを更新",
     "retry": "更新を再試行",
-    "openReleases": "リリースページを開く",
+    "openReleases": "ダウンロードページを開く",
     "openConfigDir": "設定フォルダを開く",
     "quit": "終了"
   },

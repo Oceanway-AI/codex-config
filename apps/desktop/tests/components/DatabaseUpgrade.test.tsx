@@ -19,14 +19,14 @@ describe("Oceanway database recovery", () => {
     mocks.exit.mockReset().mockResolvedValue(undefined);
   });
 
-  it("opens Oceanway releases without calling unavailable updater commands", async () => {
+  it("opens the Oceanway CDN download page without calling unavailable updater commands", async () => {
     render(<DatabaseUpgrade payload={payload} />);
     expect(mocks.invoke).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "升级应用" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "打开发布页" }));
+    fireEvent.click(screen.getByRole("button", { name: "打开下载页" }));
     await waitFor(() =>
       expect(mocks.invoke).toHaveBeenCalledWith("open_external", {
-        url: "https://github.com/Oceanway-AI/codex-config/releases",
+        url: "https://download.oceanway.tech/index.html",
       }),
     );
     expect(mocks.invoke).toHaveBeenCalledTimes(1);
@@ -35,11 +35,11 @@ describe("Oceanway database recovery", () => {
   it("reports an opener failure and lets the user retry", async () => {
     mocks.invoke.mockRejectedValueOnce(new Error("No browser available"));
     render(<DatabaseUpgrade payload={payload} />);
-    fireEvent.click(screen.getByRole("button", { name: "打开发布页" }));
+    fireEvent.click(screen.getByRole("button", { name: "打开下载页" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "No browser available",
     );
-    fireEvent.click(screen.getByRole("button", { name: "打开发布页" }));
+    fireEvent.click(screen.getByRole("button", { name: "打开下载页" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(mocks.invoke).toHaveBeenCalledTimes(2);
   });

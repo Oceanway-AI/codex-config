@@ -23,7 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import oceanwayLogo from "@/assets/oceanway/oceanway-ai-app-blue.svg";
-import { OCEANWAY_WEBSITE } from "@/config/oceanway";
+import { OCEANWAY_DOWNLOAD_PAGE, OCEANWAY_WEBSITE } from "@/config/oceanway";
 
 interface AboutSectionProps {
   isPortable: boolean;
@@ -164,7 +164,7 @@ export function AboutSection({ isPortable }: AboutSectionProps) {
               variant="neutral"
               size="compact"
               onClick={() =>
-                void openLink("https://download.oceanway.tech/index.html")
+                void openLink(OCEANWAY_DOWNLOAD_PAGE)
               }
             >
               打开下载页面

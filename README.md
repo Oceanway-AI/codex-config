@@ -2,9 +2,9 @@
 
 基于 CC Switch v4.0.24 的 Oceanway 桌面配置应用。
 
-**[下载最新 Windows 安装包](https://github.com/Oceanway-AI/codex-config/releases/download/oceanway-preview/Oceanway-Config-Windows-x64-setup.exe)** · **[macOS Apple Silicon](https://github.com/Oceanway-AI/codex-config/releases/download/oceanway-preview/Oceanway-Config-macos-arm64.zip)** · **[macOS Intel](https://github.com/Oceanway-AI/codex-config/releases/download/oceanway-preview/Oceanway-Config-macos-intel.zip)**
+**[下载 Windows x64 安装包](https://download.oceanway.tech/docs/get-started/downloads/Oceanway-Config-Windows-x64-setup.exe)** · **[macOS Apple 芯片](https://download.oceanway.tech/docs/get-started/downloads/Oceanway-Config-macos-arm64.zip)** · **[macOS Intel](https://download.oceanway.tech/docs/get-started/downloads/Oceanway-Config-macos-intel.zip)**
 
-以上链接指向最近发布的测试版。[查看版本、提交与安装说明](https://github.com/Oceanway-AI/codex-config/releases/tag/oceanway-preview)。Windows 下载后双击安装；macOS 解压后将应用放入“应用程序”。
+以上链接通过国内 CDN 提供已发布的稳定版。Windows 下载后双击安装，macOS 解压后将应用拖入「应用程序」。[选择版本和校验下载](https://download.oceanway.tech/index.html) · [其他应用离线安装包](https://download.oceanway.tech/downloads/agents/index.html) · [安装说明](docs/USER_GUIDE.md)
 
 新版本源码位于 `apps/desktop/`。沿用 CC Switch 的应用框架、组件和会话管理，提供 Oceanway Key 接入、模型选择与配置流程。
 

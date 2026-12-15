@@ -6,7 +6,7 @@ Oceanway Config 基于 CC Switch，帮助你把 Oceanway API 配到本机的 Cod
 
 ## Mac 用户：首次安装与打开
 
-下面的步骤适用于从 Oceanway 官网下载的本版 Oceanway Config。Mac 上输入命令的工具叫“终端”，不叫 CMD。
+在 [Oceanway 下载页](https://download.oceanway.tech/index.html) 选择对应系统的稳定版。需要手动安装 Codex 等应用时，可以从[离线安装包页面](https://download.oceanway.tech/downloads/agents/index.html)下载。Mac 上输入命令的工具叫“终端”，不叫 CMD。
 
 ### 第一步：下载对应版本
 

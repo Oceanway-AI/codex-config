@@ -59,7 +59,7 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --lib oceanway_locale::
 
 [release.yml](../.github/workflows/release.yml) 是手动签名发布入口。选择已核对的源码分支或提交，填写用户可见的更新说明。版本取 `apps/desktop/package.json` 并核对 Tauri / Cargo 配置，正式通道只接受 `x.y.z`。三个平台均通过后生成 Release 草稿，包括 Windows EXE、macOS 两种架构 ZIP 与 `.app.tar.gz` 更新包、签名、`latest.json` 和 `SHA256SUMS.txt`。清单指向 `v<版本>` 的固定下载地址。重复执行只替换草稿资产，已公开版本需要递增版本后另发。
 
-本分支为 WP-CODEXCONFIG-009 的客户端接入候选。更新清单使用 `https://download.oceanway.tech/docs/get-started/downloads/updates/latest.json`，应用清单、包和选包页从同域 `/downloads/agents/` 获取。用户也可直接访问[独立下载页](https://download.oceanway.tech/index.html)。新版客户端生效需要另行授权签名发布并升级。构建与发布前按[下载目录操作手册](../scripts/config-downloads/README.md)准备、同步和检查新版本。中国内地节点只从北京私有 TOS 读取公开下载对象。
+0.1.7 候选版同时接入 WP-CODEXCONFIG-009、010、011 的下载加速、中文界面和模型偏好。更新清单使用 `https://download.oceanway.tech/docs/get-started/downloads/updates/latest.json`，应用清单、包和选包页从同域 `/downloads/agents/` 获取。用户也可直接访问[独立下载页](https://download.oceanway.tech/index.html)。新版客户端生效需要另行授权签名发布并升级。构建与发布前按[下载目录操作手册](../scripts/config-downloads/README.md)准备、同步和检查新版本。中国内地节点只从北京私有 TOS 读取公开下载对象。
 
 已发行的 0.1.6 仍从 `https://console.oceanway.tech/docs/get-started/downloads/updates/latest.json` 检查更新，内置应用安装地址也保留原值。Console 的 `oceanway-config-updates.timer` 只同步已有稳定 Release 到兼容入口。0.1.4 和 0.1.5 沿内置 GitHub latest 地址获取过渡更新，继续保留 GitHub 清单和资产。旧版 0.1.3 及之前须手动安装一次。便携版使用下载页面手动更新。
 
