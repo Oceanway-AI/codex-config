@@ -174,6 +174,8 @@ impl Page {
 
     fn check(&mut self, repair: bool) -> Result<()> {
         let mut status = self.wait_for_ui(repair)?;
+        #[cfg(test)]
+        eprintln!("Codex UI check: repair={repair}, initial={status}");
         if repair && status == "reload" {
             // Let the first screen finish its startup writes before refreshing.
             thread::sleep(Duration::from_millis(1300));

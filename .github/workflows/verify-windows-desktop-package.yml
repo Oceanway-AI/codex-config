@@ -16,12 +16,17 @@ on:
         options: [codex, claude-desktop]
         default: codex
         required: true
+      verify_language:
+        description: Test Chinese UI and a read-only cold start on the installed Codex desktop
+        type: boolean
+        default: false
+        required: false
 permissions:
   contents: read
 jobs:
   install:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: ${{ inputs.verify_language && 65 || 25 }}
     steps:
       - uses: actions/checkout@v6
       - name: Check tray exit, replacement workers and restart on Windows
@@ -54,6 +59,32 @@ jobs:
           }
           if (!$p.HasExited) { taskkill.exe /PID $p.Id /T /F; throw 'Windows offline installer timed out' }
           if ($p.ExitCode -ne 0) { throw "Windows offline installer exit: $($p.ExitCode)" }
+      - uses: dtolnay/rust-toolchain@1.94.1
+        if: inputs.verify_language && inputs.app == 'codex'
+      - uses: Swatinem/rust-cache@v2
+        if: inputs.verify_language && inputs.app == 'codex'
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - name: Verify Chinese controls and offline cold start on registered Windows Codex
+        if: inputs.verify_language && inputs.app == 'codex'
+        working-directory: apps/desktop/src-tauri
+        shell: pwsh
+        env:
+          OW_DISPOSABLE_CODEX_TEST: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires a disposable runner' }
+          . ([ScriptBlock]::Create([IO.File]::ReadAllText((Resolve-Path 'src/oceanway_codex_windows.ps1'))))
+          $target = Find-CodexTarget @() @(Get-CodexPackages) $null
+          if (!$target.AppId) { throw 'No registered Codex desktop' }
+          Write-Host "Testing $($target.AppId) $((Get-Item $target.Path).VersionInfo.ProductVersion)"
+          $null = Invoke-CodexLifecycle close $null
+          $test = 'oceanway_locale::platform::tests::installed_windows_chinese_cold_start'
+          $log = Join-Path $env:RUNNER_TEMP 'codex-language.log'
+          cargo test --locked --lib $test -- --ignored --exact --nocapture --test-threads=1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -SimpleMatch '1 passed; 0 failed' -Path $log)) {
+            throw 'Windows Codex language acceptance failed or did not run'
+          }
       - name: Detect and restart Codex after installing from Oceanway
         if: ${{ (inputs.app || 'codex') == 'codex' }}
         shell: powershell

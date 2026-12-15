@@ -1,13 +1,18 @@
 # Keep a handle to the exact process we activated until the caller closes stdin.
 # Losing the Config parent also closes this pipe.
-function Invoke-CodexLanguageSession {
+function Invoke-CodexLanguageSession([switch]$OfflineTest) {
     $port = [uint16]$env:OW_CODEX_LANGUAGE_PORT
     if (!$port -or @(Get-CodexInstances).Count) { throw 'Codex is busy' }
     $target = Find-CodexTarget @() @(Get-CodexPackages) $env:OW_PREVIOUS_HOST
     if (!$target) { throw 'No Codex desktop' }
     $started = Get-Date
     $flag = "--remote-debugging-port=$port"
-    $childId = Open-CodexTarget $target "--remote-debugging-address=127.0.0.1 $flag"
+    $launch = "--remote-debugging-address=127.0.0.1 $flag"
+    if ($OfflineTest) {
+        if (!$target.AppId) { throw 'Expected a registered Codex instance' }
+        $launch += ' --proxy-server=http://127.0.0.1:1 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost"'
+    }
+    $childId = Open-CodexTarget $target $launch
     $child = Get-Process -Id $childId
     $null = $child.Handle
     if ($child.StartTime -lt $started -or $child.Path -ne $target.Path) { throw 'Unexpected host' }

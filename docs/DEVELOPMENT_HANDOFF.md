@@ -76,3 +76,5 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --lib oceanway_locale::
 - 首轮发现合法空 YAML 映射 `{}` 在追加宿主配置时产生无效文档，MCP 注册失败。修正空映射合并并在落盘前校验，Hermes 定向 Rust 回归 61 项通过。将同一份初始文件放入全新的隔离目录后重新验证成功。
 - 真实 Key 返回 104 个模型；Hermes 文件回读 67 个文本模型，默认 `qwen3.8-max`，没有 `wan-3.0-ch03`。按宿主文件里的实际命令启动 stdio MCP，握手成功，发现 5 个图片工具，`get_image_models` 返回 10 个与授权目录一致的图片模型，默认 `gpt-image-2`。测试域未开放视频工具。
 - 未发送聊天或生成请求，未退出用户 Codex；原 Codex 和 Claude Code 配置文件的 inode、大小、修改时间未变。两次自动化环境中的配置、凭据与备份已清理；隔离日志中未检出 Key。测试站密钥页在独立浏览器要求登录，未将本次定向派发计为「登录网页按钮 → 系统默认客户端」验收，也未验证实际 Hermes 对话。
+
+Windows 专项验收使用工作流 `verify-windows-desktop-package.yml`，在要验收的分支手动选择 `app=codex` 并开启 `verify_language`。仅在 GitHub 托管的一次性 Windows 机器执行。测试通过已注册的桌面应用入口启动，使用虚拟凭据及不可用的代理地址，检查简体中文控件、退出后再启动时只读验证、端口释放、恢复原语言及保留原站点配置。普通 PR 三平台构建与这项实机验证分别记录。
