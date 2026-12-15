@@ -20,6 +20,14 @@ pnpm build
 cargo test --manifest-path apps/desktop/src-tauri/src/oceanway_images/test-harness/Cargo.toml
 ```
 
+## Codex 模型偏好（2026-12-15）
+
+对应 WP-CODEXCONFIG-011、DEV-X-07-001 v1.11 与 DEV-X-07-002 v1.13，覆盖 CFG-A73～75。本地前端用 `OceanwayConfigPanel.test.tsx` 回归，原生在 `apps/desktop/src-tauri` 执行 `cargo test --locked --lib oceanway_codex -- --test-threads=1`，使用临时配置和测试凭据。
+
+- `oceanway_get_connection` 的 `codexPreferences` 仅返回本机顶层的已知思考档位与窗口数值。提交 `oceanway_apply_config` 时，省略项在保存前重读，显式 `null` 恢复默认。校验在退出确认和写入前执行。
+- `reasoningEffort` 对应 `model_reasoning_effort`，`contextWindow` 对应 `model_context_window`，单位为 token。两者通过原生供应商配置生效，模型目录沿用已有窗口和压缩阈值计算。恢复此前手写的窗口时，写入引擎仅移除仍匹配的旧值。
+- 上游更新时核对 `codex_config.rs` 的推理档位与 `src/config/codexReasoning.ts`，复测原生直连、Chat Completions 转接、用户手改配置及恢复默认。可用隔离的 `CODEX_HOME` 在本机 Codex app-server 调用 `config/read` 核对读取结果。不要将真实用户的配置或密钥写入测试记录。
+
 ## Codex 桌面中文（2026-12-15）
 
 本地开发分支 `codex/codex-chinese-ui`，对应 WP-CODEXCONFIG-010、DEV-X-07-001 v1.10、DEV-X-07-002 v1.12。方案评估与来源见 PROC-CFG-006。使用项目自有实现，未引入其他配置器的脚本或后台服务。

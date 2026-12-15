@@ -10,6 +10,8 @@ use std::{
     time::Duration,
 };
 
+mod codex_preferences;
+
 pub const ORIGIN: &str = "https://console.oceanway.tech";
 pub const API_BASE: &str = "https://console.oceanway.tech/v1";
 const WEBSITE: &str = "https://oceanway.tech";
@@ -31,6 +33,7 @@ pub struct ConnectionSummary {
     default_image_model: Option<String>,
     allowed_image_models: Vec<String>,
     app_models: serde_json::Map<String, Value>,
+    codex_preferences: Option<codex_preferences::Preferences>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Model {
@@ -87,6 +90,8 @@ pub struct ApplyRequest {
     api_key: String,
     #[serde(default)]
     codex_protocol: Option<CodexProtocol>,
+    #[serde(default)]
+    codex_preferences: codex_preferences::Changes,
     #[serde(default)]
     codex_chat_bridge: bool,
     #[serde(default)]
@@ -525,6 +530,7 @@ pub async fn oceanway_get_connection(
         default_image_model: summary.as_ref().and_then(|s| s.default_image_model.clone()),
         allowed_image_models: summary.map(|s| s.allowed_image_models).unwrap_or_default(),
         app_models,
+        codex_preferences: codex_preferences::Preferences::summary(),
     })
 }
 
@@ -1001,11 +1007,14 @@ fn retained_image_settings(
 fn save_and_switch_provider(
     state: &AppState,
     app: &AppType,
-    provider: Provider,
+    mut provider: Provider,
+    preferences: &codex_preferences::Changes,
 ) -> Result<(), crate::AppError> {
+    let mut reset_window = None;
     if *app == AppType::Codex {
         crate::mode::operation::settle(&state.db, "codex")?;
         crate::codex_history_migration::recover_oceanway_codex_history()?;
+        reset_window = preferences.apply(&mut provider)?;
         let mut settings = crate::settings::get_settings();
         settings.preserve_codex_official_auth_on_switch = true;
         crate::settings::update_settings(settings)?;
@@ -1041,6 +1050,9 @@ fn save_and_switch_provider(
             ProviderService::switch(state, app.clone(), PROVIDER_ID)?;
         }
         if *app == AppType::Codex {
+            if let Some(window) = reset_window {
+                codex_preferences::finish_reset(&state.db, window)?;
+            }
             // Enable the upstream shared history bucket only after the config
             // and history have been applied. A failed preflight must not alter
             // the route used by a later switch back to the official connection.
@@ -1112,6 +1124,7 @@ pub async fn oceanway_apply_config(
     request: ApplyRequest,
 ) -> Result<ApplyResult, String> {
     let _guard = APPLY_LOCK.lock().await;
+    request.codex_preferences.validate(request.apps.iter().any(|app| app.app_id == "codex"))?;
     let base = resolve_base(request.base_url.as_deref()).map_err(|e| format!("检查服务地址：{e}"))?;
     let key = resolve_key(&request.api_key, &base).map_err(|e| format!("读取 API Key：{e}"))?;
     let catalog = fetch_models(&key, &base).await?;
@@ -1181,7 +1194,7 @@ pub async fn oceanway_apply_config(
                     meta.api_format = Some("openai_chat".into());
                     meta.oceanway_codex_chat_models = chat_models.clone();
                 }
-                save_and_switch_provider(&state, &app, provider)
+                save_and_switch_provider(&state, &app, provider, &request.codex_preferences)
                     .map_err(|e| format!("写入并启用 {} 配置：{e}", app.as_str()))?;
                 if app == AppType::OpenCode {
                     crate::opencode_config::set_default_model(&format!(
@@ -1396,6 +1409,15 @@ pub async fn oceanway_launch_app(app_id: String, restart: bool) -> Result<Launch
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn save_and_switch_provider(
+        state: &AppState,
+        app: &AppType,
+        provider: Provider,
+    ) -> Result<(), crate::AppError> {
+        super::save_and_switch_provider(state, app, provider, &Default::default())
+    }
+
     #[test]
     fn codex_desktop_language_is_opt_in_for_existing_clients() {
         let mut input = serde_json::json!({
@@ -1738,10 +1760,13 @@ mod tests {
         let mut bridged = direct.clone();
         bridged.meta = Some(crate::ProviderMeta { api_format:Some("openai_chat".into()),
             oceanway_codex_chat_models: vec!["gpt-6.2-sol".into()], ..Default::default() });
-        save_and_switch_provider(&state, &AppType::Codex, bridged).unwrap();
+        let prefs = serde_json::from_value(json!({"reasoningEffort":"high","contextWindow":262144})).unwrap();
+        super::save_and_switch_provider(&state, &AppType::Codex, bridged, &prefs).unwrap();
         let path = fixture.directory.path().join(".codex/config.toml");
         let read_config = || toml::from_str::<toml::Value>(&std::fs::read_to_string(&path).unwrap()).unwrap();
         let config = read_config();
+        assert_eq!(config["model_reasoning_effort"].as_str(), Some("high"));
+        assert_eq!(config["model_context_window"].as_integer(), Some(262144));
         let provider = &config["model_providers"][config["model_provider"].as_str().unwrap()];
         let local = provider["base_url"].as_str().unwrap();
         assert_ne!(local, base);
@@ -1761,6 +1786,8 @@ mod tests {
         });
         save_and_switch_provider(&state, &AppType::Codex, direct).unwrap();
         assert_eq!(read_config()["model_providers"]["custom"]["base_url"].as_str(), Some(base.as_str()));
+        assert_eq!(read_config()["model_context_window"].as_integer(), Some(262144));
+        assert_eq!(read_config()["model_reasoning_effort"].as_str(), Some("high"));
         upstream_task.abort();
     }
 
@@ -1797,6 +1824,7 @@ mod tests {
         assert_eq!(models.len(), 1);
         let request = ApplyRequest {
             codex_protocol: None,
+            codex_preferences: Default::default(),
             codex_chat_bridge: false,
             enable_video: false,
             api_key: "fixture".into(),
@@ -2003,6 +2031,69 @@ mod tests {
         assert_eq!(model.as_deref(), Some("new-image"));
         assert_eq!(allowed, vec!["new-image".to_owned()]);
         assert!(warning.is_none());
+    }
+
+    #[test]
+    fn oceanway_codex_preferences_validate_before_writing() {
+        let valid = |prefs: Value, codex| {
+            let Ok(changes) = serde_json::from_value::<codex_preferences::Changes>(prefs) else {
+                return false;
+            };
+            changes.validate(codex).is_ok()
+        };
+        for level in ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"] {
+            assert!(valid(json!({"reasoningEffort":level}), true));
+        }
+        for invalid in [json!(0), json!(-1), json!(0.5), json!("128k"), json!(1u64 << 53)] {
+            assert!(!valid(json!({"contextWindow":invalid}), true));
+        }
+        assert!(!valid(json!({"reasoningEffort":"turbo"}), true));
+        assert!(!valid(json!({"contextWindow":128000}), false));
+        assert!(!valid(json!({"reasoningEffort":null}), false));
+        assert!(!valid(json!({"unknownKey":true}), true));
+        assert!(valid(json!({}), false));
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn oceanway_codex_preferences_round_trip_and_reset_independently() {
+        let _fixture = FixtureHome::new();
+        let state = AppState::new(std::sync::Arc::new(crate::Database::memory().unwrap()));
+        let path = crate::codex_config::get_codex_config_path();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let selection = AppSelection {
+            app_id: "codex".into(), model: "gpt-5.5".into(), models: vec!["custom-text".into()],
+        };
+        let save = |changes: Value| {
+            let provider = provider_for(&selection, "fixture-secret").unwrap();
+            let prefs = serde_json::from_value(changes).unwrap();
+            super::save_and_switch_provider(&state, &AppType::Codex, provider, &prefs).unwrap();
+            let saved = state.db.get_provider_by_id(PROVIDER_ID, "codex").unwrap().unwrap();
+            let row: toml::Value = toml::from_str(saved.settings_config["config"].as_str().unwrap()).unwrap();
+            let live: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            for key in ["model_context_window", "model_reasoning_effort"] {
+                assert_eq!(row.get(key), live.get(key), "{key}");
+            }
+            assert_eq!(live["features"]["custom_option"].as_bool(), Some(true));
+            serde_json::to_value(codex_preferences::Preferences::summary()).unwrap()
+        };
+        std::fs::write(&path, "model_context_window = 300000\nmodel_reasoning_effort = \"low\"\n[features]\ncustom_option = true\n").unwrap();
+        assert_eq!(save(json!({"contextWindow":null})), json!({"contextWindow":null,"reasoningEffort":"low"}));
+        let chosen = json!({"contextWindow":512000,"reasoningEffort":"xhigh"});
+        assert_eq!(save(chosen.clone()), chosen);
+        assert_eq!(save(json!({})), chosen);
+        let catalog = || crate::config::read_json_file::<Value>(&crate::codex_config::get_codex_model_catalog_path()).unwrap();
+        assert_eq!(catalog()["models"].as_array().unwrap().len(), 2);
+        for model in catalog()["models"].as_array().unwrap() {
+            assert_eq!(model["context_window"], 512000);
+            assert_eq!(model["max_context_window"], 512000);
+            assert_eq!(model["auto_compact_token_limit"], 460800);
+        }
+        let live = std::fs::read_to_string(&path).unwrap().replace("512000", "250000");
+        std::fs::write(&path, live).unwrap();
+        assert_eq!(save(json!({"reasoningEffort":null})), json!({"contextWindow":250000,"reasoningEffort":null}));
+        assert_eq!(save(json!({"contextWindow":null})), json!({"contextWindow":null,"reasoningEffort":null}));
+        assert!(catalog()["models"].as_array().unwrap().iter().all(|m| m["context_window"] != 250000));
     }
 
     struct FixtureHome {

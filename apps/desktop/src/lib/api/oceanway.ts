@@ -1,3 +1,4 @@
+import type { CodexEffort } from "@/config/codexReasoning";
 import { invoke } from "@tauri-apps/api/core";
 
 export interface WebsiteConnection {
@@ -6,7 +7,13 @@ export interface WebsiteConnection {
 }
 export type CodexProtocol = "openai-responses" | "openai-chat";
 
+export interface CodexPreferences {
+  reasoningEffort: CodexEffort | null;
+  contextWindow: number | null;
+}
+
 export interface ConnectionSummary {
+  codexPreferences?: CodexPreferences | null;
   videoEnabled?: boolean;
   configured: boolean;
   keyPreview: string | null;
@@ -40,6 +47,8 @@ export interface DetectedApp {
   reason?: string;
 }
 export interface ApplyRequest {
+  // Omit unchanged fields. Explicit null restores the model default.
+  codexPreferences?: Partial<CodexPreferences>;
   codexProtocol?: CodexProtocol;
   codexChatBridge?: boolean;
   codexChinese?: boolean;

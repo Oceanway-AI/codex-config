@@ -39,6 +39,7 @@ import type { AppId } from "@/lib/api";
 import type { CodexProtocol, WebsiteConnection } from "@/lib/api/oceanway";
 import { OCEANWAY_API_BASE } from "@/config/oceanway";
 import { CodexLanguageControls } from "./CodexLanguageControls";
+import { codexEdits, CodexPreferenceFields, type CodexDraft } from "./CodexPreferenceFields";
 import { ModelSelection } from "./ModelSelection";
 import {
   compatibleConversationModels,
@@ -98,6 +99,7 @@ export function OceanwayConfigPanel({
   );
   const [editingImage, setEditingImage] = useState(false);
   const [catalog, setCatalog] = useState<ModelCatalog>();
+  const [codexDraft, setCodexDraft] = useState<CodexDraft>({});
   const [codexChinese, setCodexChinese] = useState(false);
   const [language, setLanguage] = useState<LanguageResult>();
   const [codexProtocol, setCodexProtocol] = useState<CodexProtocol>();
@@ -130,8 +132,10 @@ export function OceanwayConfigPanel({
   const canReuseKey = connection?.configured &&
     baseUrl.trim().replace(/\/+$/, "") === connection.baseUrl.replace(/\/+$/, "");
   const displayed = appId ? apps.filter((a) => a.appId === appId) : apps;
+  const edits = codexEdits(selected.includes("codex") ? codexDraft : {}, connection?.codexPreferences);
   const canSave =
     !!catalog &&
+    !edits.error &&
     selected.length > 0 &&
     selected.every(
       (id) => !!models[id] && selectedModels[id]?.includes(models[id]),
@@ -255,6 +259,7 @@ export function OceanwayConfigPanel({
     setKey(value);
     setCatalog(undefined);
     setCodexProtocol(undefined);
+    setCodexDraft({});
     setResult(undefined);
     setModels({});
     setSelectedModels({});
@@ -351,6 +356,7 @@ export function OceanwayConfigPanel({
         apiKey: key.trim(),
         ...(selected.includes("codex") && codexProtocol ? { codexProtocol } : {}),
         ...(codexChatBridge ? { codexChatBridge: true } : {}),
+        ...(edits.changes ? { codexPreferences: edits.changes } : {}),
         ...(includeChinese ? { codexChinese: true } : {}),
         ...(officialVideo && enableVideo ? { enableVideo: true } : {}),
         ...(closeCodexConfirmed ? { closeCodexConfirmed: true } : {}),
@@ -374,6 +380,9 @@ export function OceanwayConfigPanel({
         // Never persist the Key in the browser, including the preview.
         setKey("");
         setConnection(await oceanwayApi.connection());
+        if (response.results.some((r) => r.appId === "codex" && r.ok)) {
+          setCodexDraft({});
+        }
       }
     } catch (e) {
       if (errorText(e) === "OCEANWAY_CODEX_CLOSE_REQUIRED") {
@@ -924,6 +933,15 @@ export function OceanwayConfigPanel({
                               </div>
                             )}
                         </div>
+                        {app.appId === "codex" && catalog && checked && app.configurable && (
+                          <CodexPreferenceFields
+                            current={connection?.codexPreferences}
+                            draft={codexDraft}
+                            onChange={setCodexDraft}
+                            disabled={!!busy}
+                            error={edits.error}
+                          />
+                        )}
                         {app.appId === "codex" && languageControls()}
                         {app.appId === "codex" && codexChatBridge && (
                           <p className="px-4 pb-3 text-caption text-fg-2">

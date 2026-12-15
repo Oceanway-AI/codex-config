@@ -2,10 +2,12 @@
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import liveModelCatalog from "./test-fixtures/oceanway-model-catalog.json";
 import { OCEANWAY_API_BASE } from "./config/oceanway";
+import type { CodexPreferences } from "./lib/api/oceanway";
 import type { McpServersMap } from "./types";
 if (!import.meta.env.DEV) throw new Error("Fixture is for development only");
 // Explicit UI samples only; no local application/version detection is performed.
 // ?empty=1 previews a new computer; ?desktop=only previews Codex GUI without CLI.
+let codexPreferences: CodexPreferences = { reasoningEffort: null, contextWindow: null };
 const query = new URLSearchParams(window.location.search);
 const empty = query.get("empty") === "1";
 const desktopOnly = query.get("desktop") === "only";
@@ -61,6 +63,7 @@ mockIPC(async (command, args: any) => {
     return {
       configured,
       videoEnabled: savedVideo,
+      codexPreferences,
       keyPreview: configured ? "fixture…key" : null,
       baseUrl: savedBaseUrl,
       configuredApps,
@@ -161,6 +164,9 @@ mockIPC(async (command, args: any) => {
     configured = true;
     savedBaseUrl = args.request.baseUrl ?? savedBaseUrl;
     configuredApps = args.request.apps.map((a: any) => a.appId);
+    if (configuredApps.includes("codex") && args.request.codexPreferences) {
+      codexPreferences = { ...codexPreferences, ...args.request.codexPreferences };
+    }
     savedImageModel = args.request.imageModel ?? savedImageModel;
     savedVideo = savedBaseUrl === OCEANWAY_API_BASE && args.request.enableVideo === true && query.get("videos") !== "0";
     if ((args.request.imageModel || savedVideo) && query.get("error") !== "image") {
