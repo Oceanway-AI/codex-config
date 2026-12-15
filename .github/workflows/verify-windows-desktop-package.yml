@@ -38,7 +38,7 @@ jobs:
         env:
           TARGET_APP: ${{ inputs.app || 'codex' }}
         run: |
-          $base = 'https://api.ocean-way.top/downloads/agents/'
+          $base = 'https://download.oceanway.tech/downloads/agents/'
           $manifest = Invoke-RestMethod ($base + 'manifest.json')
           $entry = $manifest.packages | Where-Object { $_.app -eq $env:TARGET_APP -and $_.filename -like '*-windows-x64-offline.exe' } | Select-Object -First 1
           if (!$entry) { throw 'Offline package not found' }

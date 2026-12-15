@@ -164,7 +164,7 @@ export function AboutSection({ isPortable }: AboutSectionProps) {
               variant="neutral"
               size="compact"
               onClick={() =>
-                void openLink(`${OCEANWAY_REPOSITORY}/releases/latest`)
+                void openLink("https://download.oceanway.tech/index.html")
               }
             >
               打开下载页面

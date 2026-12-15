@@ -19,7 +19,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base=https://api.ocean-way.top/downloads/agents
+          base=https://download.oceanway.tech/downloads/agents
           curl -fsS --retry 2 --max-time 50 "$base/manifest.json" -o "$RUNNER_TEMP/manifest.json"
           arch="$(uname -m)"
           [[ "$arch" != x86_64 ]] || arch=x64

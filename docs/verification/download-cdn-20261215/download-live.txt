@@ -1,0 +1,4 @@
+09:23:57 docs/get-started/downloads/Oceanway-Config-Windows-x64-setup.exe 13605372 85b5ca816356f73e7bdaf818e9a503bdb9aee8c6189fafa917f048020f750982 verified
+09:23:58 docs/get-started/downloads/Oceanway-Config-macos-arm64.zip 18740912 2d917261fdb65775d319d487ba4a7f90793560381bd03437df5466d8d70a909e verified
+09:23:59 docs/get-started/downloads/Oceanway-Config-macos-intel.zip 19343490 3b447fac66173953390c4dbf16dde80bf1f718d74e32a81456b6d07aa4407e4b verified
+09:24:08 downloads/agents/kimi-windows-x64.exe 122359664 75111cb66e4d3f887fd849cbfe51170afeaa6667c70570388aeca4cf89d4c312 verified

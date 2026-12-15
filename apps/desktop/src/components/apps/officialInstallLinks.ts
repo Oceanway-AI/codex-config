@@ -27,20 +27,22 @@ export const OFFICIAL_TOOL_INSTALL_URLS: Record<ToolName, string> = {
 };
 
 export const DESKTOP_DOWNLOAD_BASE =
-  "https://api.ocean-way.top/downloads/agents/";
+  "https://download.oceanway.tech/downloads/agents/";
 
 export function desktopDownloadUrl(
   app: DownloadApp,
   platform = import.meta.env.TAURI_ENV_PLATFORM,
   arch = import.meta.env.TAURI_ENV_ARCH,
 ): string {
+  // A private TOS origin serves objects by exact key. Directory URLs have no index.
+  const chooser = `${DESKTOP_DOWNLOAD_BASE}index.html?app=${app}`;
   const x64 = arch === "x86_64" || arch === "x64";
   const arm64 = arch === "aarch64" || arch === "arm64";
   if (platform === "windows" && x64) {
     if (app === "hermes")
       return `${DESKTOP_DOWNLOAD_BASE}hermes-windows-x64.msix`;
-    if (app === "claude") return `${DESKTOP_DOWNLOAD_BASE}?app=claude`;
-    const suffix = ["codex", "claude-desktop", "claude", "hermes"].includes(app)
+    if (app === "claude") return chooser;
+    const suffix = ["codex", "claude-desktop"].includes(app)
       ? "-offline.exe"
       : ".exe";
     return `${DESKTOP_DOWNLOAD_BASE}${app}-windows-x64${suffix}`;
@@ -49,14 +51,13 @@ export function desktopDownloadUrl(
     if (app === "claude-desktop" && (x64 || arm64)) {
       return `${DESKTOP_DOWNLOAD_BASE}claude-desktop-macos-universal.pkg`;
     }
-    if (app === "claude" || (app === "hermes" && x64))
-      return `${DESKTOP_DOWNLOAD_BASE}?app=${app}`;
+    if (app === "claude" || (app === "hermes" && x64)) return chooser;
     if (x64 || arm64) {
       return `${DESKTOP_DOWNLOAD_BASE}${app}-macos-${arm64 ? "arm64" : "x64"}.dmg`;
     }
   }
   // A browser preview or an unsupported build must not guess a CPU architecture.
-  return `${DESKTOP_DOWNLOAD_BASE}?app=${app}`;
+  return chooser;
 }
 
 /** Opening a browser is bounded independently of the browser's download. */

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>下载 Oceanway Config</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: light dark; --bg: #f4f7fb; --paper: white; --ink: #10243e; --soft: #485f78; --blue: #115acc; --line: #dce4ef; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+    main { margin: 0 auto; padding: clamp(40px, 11vh, 112px) 20px; max-width: 660px; }
+    header { display: flex; align-items: center; gap: 9px; color: var(--blue); font-size: 19px; font-weight: 680; }
+    h1 { font-size: clamp(1.7rem, 5.7vw, 2.45rem); line-height: 1.2; margin: 38px 0 14px; letter-spacing: -.035em; }
+    p, small { color: var(--soft); }
+    p { margin: 0; font-size: 15px; }
+    nav { margin: 26px 0 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); overflow: hidden; }
+    a { color: var(--blue); text-underline-offset: .2em; }
+    a:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
+    nav a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; text-decoration: none; }
+    nav a + a { border-top: 1px solid var(--line); }
+    nav a:hover { background: var(--bg); }
+    strong { display: block; font-size: 17px; color: var(--ink); }
+    small { font-size: 14px; }
+    b { white-space: nowrap; font-size: 15px; font-weight: 600; }
+    footer { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px 28px; font-size: 15px; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #101824; --paper: #182434; --ink: #f2f6fc; --soft: #bccbde; --blue: #8bbdff; --line: #324258; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none"><rect width="32" height="32" rx="9" fill="#135fce"/><path d="M6 14Q11 9 16 14T26 14M6 20Q11 15 16 20T26 20" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>Oceanway</header>
+    <h1>下载 Oceanway Config</h1>
+    <p>选择与你的电脑系统和芯片匹配的安装包。</p>
+    <nav aria-label="下载安装包">
+      <a href="/docs/get-started/downloads/Oceanway-Config-Windows-x64-setup.exe" download><span><strong>Windows</strong><small>Windows 10 / 11 · x64</small></span><b>下载 EXE ↓</b></a>
+      <a href="/docs/get-started/downloads/Oceanway-Config-macos-arm64.zip" download><span><strong>Mac · Apple 芯片</strong><small>M 系列 · ARM64</small></span><b>下载 ZIP ↓</b></a>
+      <a href="/docs/get-started/downloads/Oceanway-Config-macos-intel.zip" download><span><strong>Mac · Intel 芯片</strong><small>Intel 处理器 · x64</small></span><b>下载 ZIP ↓</b></a>
+    </nav>
+    <p>不确定 Mac 芯片型号？打开左上角苹果菜单，选择“关于本机”，查看“芯片”或“处理器”。</p>
+    <footer>
+      <a href="/downloads/agents/index.html">下载其他应用的离线安装包</a>
+      <a href="/docs/get-started/downloads/SHA256SUMS.txt">查看 SHA-256 校验值</a>
+    </footer>
+  </main>
+</body>
+</html>
