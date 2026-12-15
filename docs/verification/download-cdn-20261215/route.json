@@ -1,0 +1,152 @@
+[
+  {
+    "site": "download.oceanway.tech",
+    "path": "/",
+    "result": "403 0 0",
+    "cache": "miss",
+    "tos": "CDN",
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "download.oceanway.tech",
+    "path": "/downloads/agents/missing-config-verification-1797298353.exe",
+    "result": "404 0 0",
+    "cache": "miss",
+    "tos": "CDN",
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "download.oceanway.tech",
+    "path": "/docs/get-started/downloads/updates/latest.json",
+    "result": "200 0 0",
+    "cache": "miss",
+    "tos": "CDN",
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "download.oceanway.tech",
+    "path": "/downloads/agents/manifest.json",
+    "result": "200 0 0",
+    "cache": "miss",
+    "tos": "CDN",
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "download.oceanway.tech",
+    "path": "/docs/get-started/downloads/updates/latest.json?check=1",
+    "result": "200 0 0",
+    "cache": "miss",
+    "tos": "CDN",
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "download.oceanway.tech",
+    "path": "/docs/get-started/downloads/Oceanway-Config-Windows-x64-setup.exe",
+    "result": "206 0 0",
+    "cache": "edge_hit",
+    "tos": "CDN",
+    "valid": true,
+    "age": "7",
+    "code": 0
+  },
+  {
+    "site": "download.oceanway.tech",
+    "path": "/downloads/agents/hermes-windows-x64.msix",
+    "result": "206 0 0",
+    "cache": "edge_hit",
+    "tos": "CDN",
+    "valid": true,
+    "age": "6",
+    "code": 0
+  },
+  {
+    "site": "download.oceanway.tech",
+    "path": "/docs/get-started/downloads/Oceanway-Config-Windows-x64-setup.exe",
+    "result": "206 0 0",
+    "cache": "edge_hit",
+    "tos": "CDN",
+    "valid": true,
+    "age": "7",
+    "code": 0
+  },
+  {
+    "site": "download.oceanway.tech",
+    "path": "/downloads/agents/hermes-windows-x64.msix",
+    "result": "206 0 0",
+    "cache": "edge_hit",
+    "tos": "CDN",
+    "valid": true,
+    "age": "6",
+    "code": 0
+  },
+  {
+    "site": "private-tos",
+    "path": "/downloads/agents/manifest.json",
+    "result": "403 0 0",
+    "cache": null,
+    "tos": null,
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "private-tos",
+    "path": "/docs/get-started/downloads/updates/latest.json",
+    "result": "403 0 0",
+    "cache": null,
+    "tos": null,
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "download-origin.oceanway.tech",
+    "path": "/downloads/agents/manifest.json",
+    "result": "404 0 0",
+    "cache": null,
+    "tos": null,
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "download-origin.oceanway.tech",
+    "path": "/docs/get-started/downloads/updates/latest.json",
+    "result": "404 0 0",
+    "cache": null,
+    "tos": null,
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "console.oceanway.tech",
+    "path": "/docs/get-started/downloads/updates/latest.json",
+    "result": "200 0 0",
+    "cache": null,
+    "tos": null,
+    "valid": true,
+    "age": null,
+    "code": 0
+  },
+  {
+    "site": "api.ocean-way.top",
+    "path": "/downloads/agents/manifest.json",
+    "result": "200 0 0",
+    "cache": null,
+    "tos": null,
+    "valid": true,
+    "age": null,
+    "code": 0
+  }
+]

@@ -20,6 +20,31 @@ pnpm build
 cargo test --manifest-path apps/desktop/src-tauri/src/oceanway_images/test-harness/Cargo.toml
 ```
 
+## Codex 模型偏好（2026-12-15）
+
+对应 WP-CODEXCONFIG-011、DEV-X-07-001 v1.11 与 DEV-X-07-002 v1.13，覆盖 CFG-A73～75。本地前端用 `OceanwayConfigPanel.test.tsx` 回归，原生在 `apps/desktop/src-tauri` 执行 `cargo test --locked --lib oceanway_codex -- --test-threads=1`，使用临时配置和测试凭据。
+
+- `oceanway_get_connection` 的 `codexPreferences` 仅返回本机顶层的已知思考档位与窗口数值。提交 `oceanway_apply_config` 时，省略项在保存前重读，显式 `null` 恢复默认。校验在退出确认和写入前执行。
+- `reasoningEffort` 对应 `model_reasoning_effort`，`contextWindow` 对应 `model_context_window`，单位为 token。两者通过原生供应商配置生效，模型目录沿用已有窗口和压缩阈值计算。恢复此前手写的窗口时，写入引擎仅移除仍匹配的旧值。
+- 上游更新时核对 `codex_config.rs` 的推理档位与 `src/config/codexReasoning.ts`，复测原生直连、Chat Completions 转接、用户手改配置及恢复默认。可用隔离的 `CODEX_HOME` 在本机 Codex app-server 调用 `config/read` 核对读取结果。不要将真实用户的配置或密钥写入测试记录。
+
+## Codex 桌面中文（2026-12-15）
+
+本地开发分支 `codex/codex-chinese-ui`，对应 WP-CODEXCONFIG-010、DEV-X-07-001 v1.10、DEV-X-07-002 v1.12。方案评估与来源见 PROC-CFG-006。使用项目自有实现，未引入其他配置器的脚本或后台服务。
+
+- `oceanway_apply_config` 仅在 `codexChinese` 为真且 Codex 对话保存成功时附加 `codexLanguage`。独立命令 `oceanway_codex_language` 只接收恢复和退出确认两个布尔值。两条路径共用配置锁、退出确认和应用发现。
+- `src-tauri/src/oceanway_locale` 只在目标目录一致时写入 `[desktop].localeOverride`。原偏好按配置路径摘要保存在配置器数据目录下。恢复时不回滚其他配置和评估缓存。
+- 临时实例通过随机回环端口执行随包的固定语言检查，核对进程与端口归属，拒绝外部地址。检查只在 Codex 主页面运行，读取当前身份的 Statsig 层 `72216192`，必要时更新 `enable_i18n` 并重载。版本升级后要重验应用标识、页面地址、SDK 缓存结构、中文控件和退出清理。无可识别的界面证据时仅提示未验证。
+- 语言功能不依赖 Chat Completions 桥接。升级验证时不要在用户的工作实例上运行退出测试。macOS 实机用例使用单独的 HOME、CODEX_HOME、Electron 用户目录、虚拟凭据和不可用的本地地址，仅启动并关闭测试子进程。Windows 需分别实测已注册安装包和独立安装路径。
+
+在 `apps/desktop` 目录执行以下回归。最后一项仅限已安装兼容 Codex 的 macOS 测试机，会短暂显示测试窗口。
+
+```shell
+pnpm exec vitest run tests/config/oceanwayCodexLocale.test.ts tests/config/oceanwayNativeBridge.test.ts tests/components/OceanwayConfigPanel.test.tsx
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib oceanway -- --test-threads=1
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib oceanway_locale::platform::tests::isolated_offline_cold_start -- --ignored --exact --test-threads=1
+```
+
 ## 图片 MCP 回传恢复（2026-12-11）
 
 带图的工具结果使用标准 MCP image 块（PNG Base64），随后是完整任务 JSON text 块；此时不发送 structuredContent，避免 Codex 优先取结构化文字而丢图。无图状态仍保留 structuredContent。读取方按块类型读取，不固定 text 的位置。所有原任务字段与 manifest 保持原格式。
@@ -34,7 +59,9 @@ cargo test --manifest-path apps/desktop/src-tauri/src/oceanway_images/test-harne
 
 [release.yml](../.github/workflows/release.yml) 是手动签名发布入口。选择已核对的源码分支或提交，填写用户可见的更新说明。版本取 `apps/desktop/package.json` 并核对 Tauri / Cargo 配置，正式通道只接受 `x.y.z`。三个平台均通过后生成 Release 草稿，包括 Windows EXE、macOS 两种架构 ZIP 与 `.app.tar.gz` 更新包、签名、`latest.json` 和 `SHA256SUMS.txt`。清单指向 `v<版本>` 的固定下载地址。重复执行只替换草稿资产，已公开版本需要递增版本后另发。
 
-0.1.6 起更新源为 `https://console.oceanway.tech/docs/get-started/downloads/updates/latest.json`，由 Console 主机的 `oceanway-config-updates.timer` 同步已公开的稳定 Release，校验后发布到独立版本目录。0.1.4/0.1.5 沿内置 GitHub latest 地址获取过渡更新，因此继续保留 GitHub 清单和资产。发布负责人核对草稿源码、完整性校验和更新说明，取得发布授权后发布并设为 latest，再核对 Oceanway 镜像实际版本。用户在“设置 → 关于”检查、确认安装并重启。旧版 0.1.3 及之前须手动安装一次。便携版使用下载页面手动更新。
+0.1.7 候选版同时接入 WP-CODEXCONFIG-009、010、011 的下载加速、中文界面和模型偏好。更新清单使用 `https://download.oceanway.tech/docs/get-started/downloads/updates/latest.json`，应用清单、包和选包页从同域 `/downloads/agents/` 获取。用户也可直接访问[独立下载页](https://download.oceanway.tech/index.html)。新版客户端生效需要另行授权签名发布并升级。构建与发布前按[下载目录操作手册](../scripts/config-downloads/README.md)准备、同步和检查新版本。中国内地节点只从北京私有 TOS 读取公开下载对象。
+
+已发行的 0.1.6 仍从 `https://console.oceanway.tech/docs/get-started/downloads/updates/latest.json` 检查更新，内置应用安装地址也保留原值。Console 的 `oceanway-config-updates.timer` 只同步已有稳定 Release 到兼容入口。0.1.4 和 0.1.5 沿内置 GitHub latest 地址获取过渡更新，继续保留 GitHub 清单和资产。旧版 0.1.3 及之前须手动安装一次。便携版使用下载页面手动更新。
 
 签名使用仓库 Secret `TAURI_SIGNING_PRIVATE_KEY` 与可选的 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`，公钥固定在 `apps/desktop/src-tauri/tauri.conf.json`。本轮在本机受限配置目录保留私钥备份，不进入源码或制品。换签名密钥前先安排旧公钥客户端升级过渡版本，已有客户端验证信任链需单独核对。普通 PR 构建不读取签名私钥，签名构建使用 `--config src-tauri/tauri.updater.conf.json`。
 
@@ -59,3 +86,5 @@ cargo test --manifest-path apps/desktop/src-tauri/src/oceanway_images/test-harne
 - 首轮发现合法空 YAML 映射 `{}` 在追加宿主配置时产生无效文档，MCP 注册失败。修正空映射合并并在落盘前校验，Hermes 定向 Rust 回归 61 项通过。将同一份初始文件放入全新的隔离目录后重新验证成功。
 - 真实 Key 返回 104 个模型；Hermes 文件回读 67 个文本模型，默认 `qwen3.8-max`，没有 `wan-3.0-ch03`。按宿主文件里的实际命令启动 stdio MCP，握手成功，发现 5 个图片工具，`get_image_models` 返回 10 个与授权目录一致的图片模型，默认 `gpt-image-2`。测试域未开放视频工具。
 - 未发送聊天或生成请求，未退出用户 Codex；原 Codex 和 Claude Code 配置文件的 inode、大小、修改时间未变。两次自动化环境中的配置、凭据与备份已清理；隔离日志中未检出 Key。测试站密钥页在独立浏览器要求登录，未将本次定向派发计为「登录网页按钮 → 系统默认客户端」验收，也未验证实际 Hermes 对话。
+
+Windows 专项验收使用工作流 `verify-windows-desktop-package.yml`，在要验收的分支手动选择 `app=codex` 并开启 `verify_language`。仅在 GitHub 托管的一次性 Windows 机器执行。测试通过已注册的桌面应用入口启动，使用虚拟凭据及不可用的代理地址，检查简体中文控件、退出后再启动时只读验证、端口释放、恢复原语言及保留原站点配置。普通 PR 三平台构建与这项实机验证分别记录。

@@ -25,6 +25,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { CODEX_REASONING_LEVELS } from "@/config/codexReasoning";
 import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/help-tip";
 import { HoverTip } from "@/components/ui/hover-tip";
@@ -398,19 +399,6 @@ function catalogRowsMatchModels(
     );
   });
 }
-
-// Reasoning effort levels Codex understands, in ascending depth order. The
-// backend drops unknown values, so the UI only offers canonical ones.
-const CODEX_REASONING_LEVELS = [
-  "none",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-  "ultra",
-] as const;
 
 // Select value standing for "don't write the effort key" (Radix Select items
 // can't use an empty string). Shared by the main and subagent effort pickers.

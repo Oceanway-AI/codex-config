@@ -1,0 +1,5 @@
+issuer=C=US, O=DigiCert, Inc., CN=Encryption Everywhere G5 TLS RSA4096 SHA384 2022 CA1
+subject=CN=download.oceanway.tech
+notBefore=Dec 15 00:00:00 2026 GMT
+notAfter=Mar 14 23:59:59 2027 GMT
+sha256 Fingerprint=0D:52:EB:EF:1D:3E:1C:C5:2B:97:89:E4:58:FA:60:47:97:DB:AA:9F:C1:56:88:D9:0E:AB:7B:D0:86:F5:9B:A1

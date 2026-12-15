@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, io::{Read, Write}, path::{Path, PathBuf}, process::Command, sync::{Arc, Mutex, OnceLock, atomic::{AtomicBool, Ordering}}, time::Duration};
 
-const BASE: &str = "https://api.ocean-way.top/downloads/agents/";
+const BASE: &str = "https://download.oceanway.tech/downloads/agents/";
 const APPS: &[&str] = &["codex", "claude-desktop", "claude", "dsh", "hermes", "kimi"];
 #[derive(Clone, Deserialize, Serialize)]
 struct Package {
@@ -318,6 +318,17 @@ fn path_with_bin(old:&str,bin:&str,separator:char)->String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_installs_and_updates_use_the_download_cdn() {
+        assert_eq!(BASE, "https://download.oceanway.tech/downloads/agents/");
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(
+            config["plugins"]["updater"]["endpoints"],
+            serde_json::json!(["https://download.oceanway.tech/docs/get-started/downloads/updates/latest.json"])
+        );
+    }
+
     #[tokio::test]
     #[serial_test::serial(oceanway_download_jobs)]
     async fn downloads_overlap_and_cancelling_one_does_not_stop_the_other() {

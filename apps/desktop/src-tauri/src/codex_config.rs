@@ -1244,7 +1244,7 @@ const CODEX_REASONING_LEVEL_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ultra", "Ultra reasoning depth"),
 ];
 
-fn codex_reasoning_level_description(effort: &str) -> Option<&'static str> {
+pub(crate) fn codex_reasoning_level_description(effort: &str) -> Option<&'static str> {
     CODEX_REASONING_LEVEL_DESCRIPTIONS
         .iter()
         .find(|(candidate, _)| *candidate == effort)

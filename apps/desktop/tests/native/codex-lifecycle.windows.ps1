@@ -2,6 +2,7 @@
 # are ever passed to the lifecycle functions (even when a real Codex is open).
 $ErrorActionPreference = 'Stop'
 . ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../src-tauri/src/oceanway_codex_windows.ps1'))))
+. ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../src-tauri/src/oceanway_locale/windows.ps1'))))
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('ow-codex-lifecycle-' + [guid]::NewGuid().ToString('N'))
 $prefix = [IO.Path]::GetFullPath($fixture) + '\'
 $identify = ${function:Get-CodexInstances}
@@ -39,6 +40,14 @@ class CodexLifecycleFixture {
         if (args.Length == 2 && args[0] == "leave-worker") {
             Process.Start(new ProcessStartInfo(args[1], "background") { UseShellExecute = false }); return;
         }
+        if (args.Length == 2 && args[0] == "--remote-debugging-address=127.0.0.1" && args[1].StartsWith("--remote-debugging-port=")) {
+            // The fixture only listens on loopback. It never serves a browser or data.
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, int.Parse(args[1].Split('=')[1]));
+            listener.Start();
+            Thread.Sleep(15000);
+            listener.Stop();
+            return;
+        }
         if (args.Length > 0) { Thread.Sleep(90000); return; }
         Application.Run(new Form { Text = "Oceanway test window" });
     }
@@ -66,6 +75,26 @@ class CodexLifecycleFixture {
     $old = (Invoke-CodexLifecycle close $null).path
     Assert-True ($old -eq $exe -and $hidden.HasExited -and $worker.HasExited -and $ownedNode.HasExited -and !$normalNode.HasExited -and !$control.HasExited) 'Shutdown failed or affected controls'
     Assert-True (!(Invoke-CodexLifecycle probe $null).running) 'Stale clients remain'
+    # Exercise the temporary language host with a disposable binary and a closed parent pipe.
+    & {
+        function Get-CodexPackages { @() }
+        function Find-CodexTarget { [pscustomobject]@{Path=$exe; AppId=$null} }
+        $inputBefore = [Console]::In
+        $portBefore = $env:OW_CODEX_LANGUAGE_PORT
+        $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+        $probe.Start()
+        $env:OW_CODEX_LANGUAGE_PORT = $probe.LocalEndpoint.Port
+        $probe.Stop()
+        try {
+            [Console]::SetIn([IO.StringReader]::new(''))
+            Invoke-CodexLanguageSession
+            Assert-True (!(Invoke-CodexLifecycle probe $null).running) 'Temporary language host survived parent EOF'
+            Assert-True (!$control.HasExited -and !$normalNode.HasExited) 'Language check affected unrelated clients'
+        } finally {
+            [Console]::SetIn($inputBefore)
+            $env:OW_CODEX_LANGUAGE_PORT = $portBefore
+        }
+    }
     # Existing install in a custom folder, closed, registered only by a shortcut.
     $wsh = New-Object -ComObject WScript.Shell
     $link = $wsh.CreateShortcut((Join-Path $fixture 'Codex.lnk'))

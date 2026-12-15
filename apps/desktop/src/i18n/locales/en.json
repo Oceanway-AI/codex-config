@@ -2725,7 +2725,7 @@
     "downloading": "Downloading update…",
     "upgradeNow": "Upgrade app",
     "retry": "Retry upgrade",
-    "openReleases": "Open releases page",
+    "openReleases": "Open download page",
     "openConfigDir": "Open config folder",
     "quit": "Quit"
   },

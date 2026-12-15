@@ -131,7 +131,7 @@ describe("Oceanway app updates (CFG-A59–62)", () => {
     expect(screen.queryByText("当前已是最新版本")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "打开下载页面" }));
     expect(mocks.open).toHaveBeenCalledWith(
-      "https://github.com/Oceanway-AI/codex-config/releases/latest",
+      "https://download.oceanway.tech/index.html",
     );
     await findUpdate();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

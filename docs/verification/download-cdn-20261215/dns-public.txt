@@ -1,0 +1,8 @@
+Cloudflare download.oceanway.tech CNAME NOERROR [(5, 'download.oceanway.tech.volcgslb-mlt.com.')]
+Cloudflare download.oceanway.tech A NOERROR [(5, 'download.oceanway.tech.volcgslb-mlt.com.'), (1, 'address present')]
+Google download-origin.oceanway.tech A NOERROR [(5, 'console.oceanway.tech.'), (1, 'address present')]
+Cloudflare download-origin.oceanway.tech CNAME NOERROR [(5, 'console.oceanway.tech.')]
+Cloudflare download-origin.oceanway.tech A NOERROR [(5, 'console.oceanway.tech.'), (1, 'address present')]
+Google download.oceanway.tech CNAME NOERROR [(5, 'download.oceanway.tech.volcgslb-mlt.com.')]
+Google download-origin.oceanway.tech CNAME NOERROR [(5, 'console.oceanway.tech.')]
+Google download.oceanway.tech A NOERROR [(5, 'download.oceanway.tech.volcgslb-mlt.com.'), (1, 'address present')]

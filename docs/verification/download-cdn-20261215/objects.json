@@ -1,0 +1,370 @@
+{
+  "wp": "WP-CODEXCONFIG-009",
+  "observed_at": "2026-12-15T09:36:23+0800",
+  "version": "0.1.6",
+  "host": "download.oceanway.tech",
+  "cname": "download.oceanway.tech.volcgslb-mlt.com",
+  "files": [
+    {
+      "key": "docs/get-started/downloads/Oceanway-Config-Windows-x64-setup.exe",
+      "bytes": 13605372,
+      "sha256": "85b5ca816356f73e7bdaf818e9a503bdb9aee8c6189fafa917f048020f750982",
+      "tos_crc64": "3282627653959018753",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "85b5ca816356f73e7bdaf818e9a503bdb9aee8c6189fafa917f048020f750982"
+    },
+    {
+      "key": "docs/get-started/downloads/Oceanway-Config-macos-arm64.zip",
+      "bytes": 18740912,
+      "sha256": "2d917261fdb65775d319d487ba4a7f90793560381bd03437df5466d8d70a909e",
+      "tos_crc64": "8983743990703890832",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "2d917261fdb65775d319d487ba4a7f90793560381bd03437df5466d8d70a909e"
+    },
+    {
+      "key": "docs/get-started/downloads/Oceanway-Config-macos-intel.zip",
+      "bytes": 19343490,
+      "sha256": "3b447fac66173953390c4dbf16dde80bf1f718d74e32a81456b6d07aa4407e4b",
+      "tos_crc64": "9864425378823947679",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "3b447fac66173953390c4dbf16dde80bf1f718d74e32a81456b6d07aa4407e4b"
+    },
+    {
+      "key": "docs/get-started/downloads/SHA256SUMS.txt",
+      "bytes": 914,
+      "sha256": "358026bf250d9d4187a5f5478e74f06989ae028131d44ece95a8b06712a1c768",
+      "tos_crc64": "10111105679099764803",
+      "public_status": 200,
+      "cache": "miss",
+      "public_sha256": "358026bf250d9d4187a5f5478e74f06989ae028131d44ece95a8b06712a1c768"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/latest.json",
+      "bytes": 2101,
+      "sha256": "620ed7dbde7504d782ed6e96009cd4fffe09e6667a6096dad19c2eb1e073215d",
+      "tos_crc64": "17438235960477457900",
+      "public_status": 200,
+      "cache": "miss",
+      "public_sha256": "620ed7dbde7504d782ed6e96009cd4fffe09e6667a6096dad19c2eb1e073215d"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/Oceanway-Config-Windows-x64-setup.exe",
+      "bytes": 13605372,
+      "sha256": "85b5ca816356f73e7bdaf818e9a503bdb9aee8c6189fafa917f048020f750982",
+      "tos_crc64": "3282627653959018753",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "85b5ca816356f73e7bdaf818e9a503bdb9aee8c6189fafa917f048020f750982",
+      "minisign": "verified"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/Oceanway-Config-Windows-x64-setup.exe.sig",
+      "bytes": 428,
+      "sha256": "3626f909aef71e2ec81bff5d8f8db8c0cae86adcda35726e8096f8288952e265",
+      "tos_crc64": "15655148041153566466",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "3626f909aef71e2ec81bff5d8f8db8c0cae86adcda35726e8096f8288952e265"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/Oceanway-Config-macos-arm64.app.tar.gz",
+      "bytes": 19365057,
+      "sha256": "0e3cdc545f1d48453caac95f727ed9d2d8d916b184ef2cc4530cac37cf9f2c4e",
+      "tos_crc64": "6870891202029069469",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "0e3cdc545f1d48453caac95f727ed9d2d8d916b184ef2cc4530cac37cf9f2c4e",
+      "minisign": "verified"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/Oceanway-Config-macos-arm64.app.tar.gz.sig",
+      "bytes": 416,
+      "sha256": "297bf97df1877d6a3359f94d1333f9b99d42018e763dcfd9bc62dad2ebedbdf3",
+      "tos_crc64": "2441133697018628986",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "297bf97df1877d6a3359f94d1333f9b99d42018e763dcfd9bc62dad2ebedbdf3"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/Oceanway-Config-macos-arm64.zip",
+      "bytes": 18740912,
+      "sha256": "2d917261fdb65775d319d487ba4a7f90793560381bd03437df5466d8d70a909e",
+      "tos_crc64": "8983743990703890832",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "2d917261fdb65775d319d487ba4a7f90793560381bd03437df5466d8d70a909e"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/Oceanway-Config-macos-intel.app.tar.gz",
+      "bytes": 19775347,
+      "sha256": "661d46e16a8395e29ab3528453fe5c12d6ce1c492a9dabf83294b3302296de20",
+      "tos_crc64": "9515093346514566547",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "661d46e16a8395e29ab3528453fe5c12d6ce1c492a9dabf83294b3302296de20",
+      "minisign": "verified"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/Oceanway-Config-macos-intel.app.tar.gz.sig",
+      "bytes": 416,
+      "sha256": "5d1dbebdfcaaec62b11248c6ff7b628aa57552b290393e2348f7406d5d6a6aad",
+      "tos_crc64": "13678341633764111734",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "5d1dbebdfcaaec62b11248c6ff7b628aa57552b290393e2348f7406d5d6a6aad"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/Oceanway-Config-macos-intel.zip",
+      "bytes": 19343490,
+      "sha256": "3b447fac66173953390c4dbf16dde80bf1f718d74e32a81456b6d07aa4407e4b",
+      "tos_crc64": "9864425378823947679",
+      "public_status": 200,
+      "cache": "edge_hit",
+      "public_sha256": "3b447fac66173953390c4dbf16dde80bf1f718d74e32a81456b6d07aa4407e4b"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/SHA256SUMS.txt",
+      "bytes": 914,
+      "sha256": "358026bf250d9d4187a5f5478e74f06989ae028131d44ece95a8b06712a1c768",
+      "tos_crc64": "10111105679099764803",
+      "public_status": 200,
+      "cache": "miss",
+      "public_sha256": "358026bf250d9d4187a5f5478e74f06989ae028131d44ece95a8b06712a1c768"
+    },
+    {
+      "key": "docs/get-started/downloads/updates/v0.1.6/latest.json",
+      "bytes": 2101,
+      "sha256": "620ed7dbde7504d782ed6e96009cd4fffe09e6667a6096dad19c2eb1e073215d",
+      "tos_crc64": "17438235960477457900",
+      "public_status": 200,
+      "cache": "miss",
+      "public_sha256": "620ed7dbde7504d782ed6e96009cd4fffe09e6667a6096dad19c2eb1e073215d"
+    },
+    {
+      "key": "downloads/agents/SHA256SUMS.txt",
+      "bytes": 1596,
+      "sha256": "490e0807504b41b1065c7373b7d396736b27680bdffa55ef03d74e211564916b",
+      "tos_crc64": "11996743108054715026",
+      "public_status": 200,
+      "cache": "miss",
+      "public_sha256": "490e0807504b41b1065c7373b7d396736b27680bdffa55ef03d74e211564916b"
+    },
+    {
+      "key": "downloads/agents/claude-code-2.1.332-darwin-arm64-claude",
+      "bytes": 383795280,
+      "sha256": "5b8214f8f082f3187420b27b4063b9b4f4d9412cd66ea436d6d1966ad582700f",
+      "tos_crc64": "16132813051159653446",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "5b8214f8f082f3187420b27b4063b9b4f4d9412cd66ea436d6d1966ad582700f",
+      "public_range": "bytes 1048576-1049599/383795280",
+      "public_tail": "bytes 383787088-383795279/383795280"
+    },
+    {
+      "key": "downloads/agents/claude-code-2.1.332-darwin-x64-claude",
+      "bytes": 397278064,
+      "sha256": "3ceb285194091d45b150561ac5d58ab5a58cddcdc6d086f883039a652c037cfa",
+      "tos_crc64": "4158348848208169620",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "3ceb285194091d45b150561ac5d58ab5a58cddcdc6d086f883039a652c037cfa",
+      "public_range": "bytes 1048576-1049599/397278064",
+      "public_tail": "bytes 397269872-397278063/397278064"
+    },
+    {
+      "key": "downloads/agents/claude-code-2.1.332-win32-arm64-claude.exe",
+      "bytes": 389167264,
+      "sha256": "3e5f5a60279364592f2be7b35a7812f8474e5c8ac809203ceb0a4b12bcd02f32",
+      "tos_crc64": "3630755365777211361",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "3e5f5a60279364592f2be7b35a7812f8474e5c8ac809203ceb0a4b12bcd02f32",
+      "public_range": "bytes 1048576-1049599/389167264",
+      "public_tail": "bytes 389159072-389167263/389167264"
+    },
+    {
+      "key": "downloads/agents/claude-code-2.1.332-win32-x64-claude.exe",
+      "bytes": 403083424,
+      "sha256": "e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320",
+      "tos_crc64": "2070968964977180847",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320",
+      "public_range": "bytes 1048576-1049599/403083424",
+      "public_tail": "bytes 403075232-403083423/403083424"
+    },
+    {
+      "key": "downloads/agents/claude-desktop-macos-universal.pkg",
+      "bytes": 385324644,
+      "sha256": "e0165c951f312e154a3502aa5a460b6d8075488c082e9c368cd54c47c0b4b01a",
+      "tos_crc64": "15741331694345121446",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "e0165c951f312e154a3502aa5a460b6d8075488c082e9c368cd54c47c0b4b01a",
+      "public_range": "bytes 1048576-1049599/385324644",
+      "public_tail": "bytes 385316452-385324643/385324644"
+    },
+    {
+      "key": "downloads/agents/claude-desktop-windows-x64-offline.exe",
+      "bytes": 284356070,
+      "sha256": "897d3e018c1bcf0d2543d05a274e56e6c2533723a5405e8f799fa98709bd64cc",
+      "tos_crc64": "3939611060899816210",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "897d3e018c1bcf0d2543d05a274e56e6c2533723a5405e8f799fa98709bd64cc",
+      "public_range": "bytes 1048576-1049599/284356070",
+      "public_tail": "bytes 284347878-284356069/284356070"
+    },
+    {
+      "key": "downloads/agents/codex-macos-arm64.dmg",
+      "bytes": 857103891,
+      "sha256": "f227c9fe70c7b1ecdd6db73c3679b93ddf091b9ad177fe2431d707d7e6c1f854",
+      "tos_crc64": "10013730994138762407",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "f227c9fe70c7b1ecdd6db73c3679b93ddf091b9ad177fe2431d707d7e6c1f854",
+      "public_range": "bytes 1048576-1049599/857103891",
+      "public_tail": "bytes 857095699-857103890/857103891"
+    },
+    {
+      "key": "downloads/agents/codex-macos-x64.dmg",
+      "bytes": 885973932,
+      "sha256": "e28b8d0d100702e3ee803fdc6b80d0245e987f2acf014a0f494295e9750aa23e",
+      "tos_crc64": "140857783135556873",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "e28b8d0d100702e3ee803fdc6b80d0245e987f2acf014a0f494295e9750aa23e",
+      "public_range": "bytes 1048576-1049599/885973932",
+      "public_tail": "bytes 885965740-885973931/885973932"
+    },
+    {
+      "key": "downloads/agents/codex-windows-x64-offline.exe",
+      "bytes": 978251153,
+      "sha256": "70ceb39f536feb047a2aecf465bf636538c12a9e9226966bc922ec6f61267ceb",
+      "tos_crc64": "7089995707397255205",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "70ceb39f536feb047a2aecf465bf636538c12a9e9226966bc922ec6f61267ceb",
+      "public_range": "bytes 1048576-1049599/978251153",
+      "public_tail": "bytes 978242961-978251152/978251153"
+    },
+    {
+      "key": "downloads/agents/dsh-macos-arm64.dmg",
+      "bytes": 264979523,
+      "sha256": "7f387a78a7800de26af98a796c833295ebe57ee72f1f36a0810f296c871c2baf",
+      "tos_crc64": "5988566283798694858",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "7f387a78a7800de26af98a796c833295ebe57ee72f1f36a0810f296c871c2baf",
+      "public_range": "bytes 1048576-1049599/264979523",
+      "public_tail": "bytes 264971331-264979522/264979523"
+    },
+    {
+      "key": "downloads/agents/dsh-macos-x64.dmg",
+      "bytes": 294801569,
+      "sha256": "08dcbdd520ddff62e302909c9dccc61d1b6fcdf0520cf63b2c7c5af0e15dbbfc",
+      "tos_crc64": "4581080149641997381",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "08dcbdd520ddff62e302909c9dccc61d1b6fcdf0520cf63b2c7c5af0e15dbbfc",
+      "public_range": "bytes 1048576-1049599/294801569",
+      "public_tail": "bytes 294793377-294801568/294801569"
+    },
+    {
+      "key": "downloads/agents/dsh-windows-x64.exe",
+      "bytes": 289408544,
+      "sha256": "50a2fedf234199e3319cdd6b89c4f0aea601a19fe48259c6e3000883f0d2c6f0",
+      "tos_crc64": "10600664179610224191",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "50a2fedf234199e3319cdd6b89c4f0aea601a19fe48259c6e3000883f0d2c6f0",
+      "public_range": "bytes 1048576-1049599/289408544",
+      "public_tail": "bytes 289400352-289408543/289408544"
+    },
+    {
+      "key": "downloads/agents/hermes-macos-arm64.dmg",
+      "bytes": 1555570514,
+      "sha256": "b560c349a006b127f9ce6e399a3ae60c12581f933b298cb991afa05ca5fc3b91",
+      "tos_crc64": "11711067592848050150",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "b560c349a006b127f9ce6e399a3ae60c12581f933b298cb991afa05ca5fc3b91",
+      "public_range": "bytes 1048576-1049599/1555570514",
+      "public_tail": "bytes 1555562322-1555570513/1555570514"
+    },
+    {
+      "key": "downloads/agents/hermes-windows-x64.msix",
+      "bytes": 2641713536,
+      "sha256": "add268e6d6a02f7a4510e040b7513cd1c8dd4e5ff24af4e90462d962599c847c",
+      "tos_crc64": "1224951573207186304",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "add268e6d6a02f7a4510e040b7513cd1c8dd4e5ff24af4e90462d962599c847c",
+      "public_range": "bytes 1048576-1049599/2641713536",
+      "public_tail": "bytes 2641705344-2641713535/2641713536"
+    },
+    {
+      "key": "downloads/agents/kimi-macos-arm64.dmg",
+      "bytes": 142210583,
+      "sha256": "92a4c243e6c266fd705bc46878308a2ea6e2ea0a5e9bd6dcb337884926c84f73",
+      "tos_crc64": "13793513934834181481",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "92a4c243e6c266fd705bc46878308a2ea6e2ea0a5e9bd6dcb337884926c84f73",
+      "public_range": "bytes 1048576-1049599/142210583",
+      "public_tail": "bytes 142202391-142210582/142210583"
+    },
+    {
+      "key": "downloads/agents/kimi-macos-x64.dmg",
+      "bytes": 145734453,
+      "sha256": "113b2479b665817e5cc556cca7c841d3701ee5b438e09ad491588d8ee31f2ec1",
+      "tos_crc64": "13652309099974119505",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "113b2479b665817e5cc556cca7c841d3701ee5b438e09ad491588d8ee31f2ec1",
+      "public_range": "bytes 1048576-1049599/145734453",
+      "public_tail": "bytes 145726261-145734452/145734453"
+    },
+    {
+      "key": "downloads/agents/kimi-windows-x64.exe",
+      "bytes": 122359664,
+      "sha256": "75111cb66e4d3f887fd849cbfe51170afeaa6667c70570388aeca4cf89d4c312",
+      "tos_crc64": "5365349005759119240",
+      "public_status": 206,
+      "cache": "edge_hit",
+      "migration_full_sha256": "75111cb66e4d3f887fd849cbfe51170afeaa6667c70570388aeca4cf89d4c312",
+      "public_range": "bytes 1048576-1049599/122359664",
+      "public_tail": "bytes 122351472-122359663/122359664"
+    },
+    {
+      "key": "downloads/agents/manifest.json",
+      "bytes": 9461,
+      "sha256": "35917190b18bba6ec54b0e29ad74f8b595827c68b000a3d9e894d42f53b65361",
+      "tos_crc64": "17019744251097714909",
+      "public_status": 200,
+      "cache": "miss",
+      "public_sha256": "35917190b18bba6ec54b0e29ad74f8b595827c68b000a3d9e894d42f53b65361"
+    },
+    {
+      "key": "downloads/agents/index.html",
+      "bytes": 5208,
+      "sha256": "487ca3db9eaa01e3f005d4fbaeafcc5b9014c2aa27238c26750b1823b77614be",
+      "tos_crc64": "15769907517251707373",
+      "public_status": 200,
+      "cache": "miss",
+      "public_sha256": "487ca3db9eaa01e3f005d4fbaeafcc5b9014c2aa27238c26750b1823b77614be"
+    },
+    {
+      "key": "index.html",
+      "bytes": 3387,
+      "sha256": "5c619fd7124421ab4a4e72fb83d2042b5fbd3d98ec7723d3370f6b8a805a0cf0",
+      "tos_crc64": "15909256109521385325",
+      "public_status": 200,
+      "cache": "miss",
+      "public_sha256": "5c619fd7124421ab4a4e72fb83d2042b5fbd3d98ec7723d3370f6b8a805a0cf0"
+    }
+  ]
+}

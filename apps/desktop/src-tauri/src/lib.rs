@@ -36,6 +36,7 @@ pub mod mode;
 mod model_capabilities;
 mod oceanway;
 mod oceanway_desktop;
+mod oceanway_locale;
 mod agent_desktops;
 mod oceanway_install;
 pub mod oceanway_images;
@@ -526,7 +527,9 @@ pub fn run() {
                         // plugin-log 的前端 command 会直达 logger，绕过 log 宏的全局
                         // max_level；在分发层补一次过滤，确保动态总开关同样约束前端日志。
                         .filter(|metadata| {
-                            runtime_log_level_allows(metadata.level(), log::max_level())
+                            // CDP frames can include window details. Never log them.
+                            !metadata.target().starts_with("tungstenite")
+                                && runtime_log_level_allows(metadata.level(), log::max_level())
                         })
                         .targets([
                             Target::new(TargetKind::Stdout),
@@ -1457,6 +1460,7 @@ pub fn run() {
             oceanway::oceanway_check_key,
             oceanway::oceanway_detect_apps,
             oceanway::oceanway_apply_config,
+            oceanway::oceanway_codex_language,
             oceanway::oceanway_launch_app,
             oceanway_install::oceanway_start_install,
             oceanway_install::oceanway_get_install,

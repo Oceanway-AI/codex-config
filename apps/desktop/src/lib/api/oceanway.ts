@@ -1,3 +1,4 @@
+import type { CodexEffort } from "@/config/codexReasoning";
 import { invoke } from "@tauri-apps/api/core";
 
 export interface WebsiteConnection {
@@ -6,7 +7,13 @@ export interface WebsiteConnection {
 }
 export type CodexProtocol = "openai-responses" | "openai-chat";
 
+export interface CodexPreferences {
+  reasoningEffort: CodexEffort | null;
+  contextWindow: number | null;
+}
+
 export interface ConnectionSummary {
+  codexPreferences?: CodexPreferences | null;
   videoEnabled?: boolean;
   configured: boolean;
   keyPreview: string | null;
@@ -33,14 +40,18 @@ export interface DetectedApp {
   name: string;
   installed: boolean;
   desktopInstalled?: boolean;
+  codexLanguageManaged?: boolean;
   configExists: boolean;
   configurable: boolean;
   installAvailable?: boolean;
   reason?: string;
 }
 export interface ApplyRequest {
+  // Omit unchanged fields. Explicit null restores the model default.
+  codexPreferences?: Partial<CodexPreferences>;
   codexProtocol?: CodexProtocol;
   codexChatBridge?: boolean;
+  codexChinese?: boolean;
   enableVideo?: boolean;
   apiKey: string;
   closeCodexConfirmed?: boolean;
@@ -49,7 +60,13 @@ export interface ApplyRequest {
   imageModel?: string;
   allowedImageModels?: string[];
 }
+export interface LanguageResult {
+  ok: boolean;
+  managed: boolean;
+  message: string;
+}
 export interface ApplyResult {
+  codexLanguage?: LanguageResult;
   results: {
     appId: string;
     ok: boolean;
@@ -76,6 +93,8 @@ export const oceanwayApi = {
   detectApps: () => invoke<DetectedApp[]>("oceanway_detect_apps"),
   apply: (request: ApplyRequest) =>
     invoke<ApplyResult>("oceanway_apply_config", { request }),
+  codexLanguage: (restore: boolean, closeCodexConfirmed = false) =>
+    invoke<LanguageResult>("oceanway_codex_language", { restore, closeCodexConfirmed }),
   launch: (appId: string, restart: boolean) =>
     invoke<LaunchResult>("oceanway_launch_app", { appId, restart }),
 };
