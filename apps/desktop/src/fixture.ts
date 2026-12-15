@@ -28,6 +28,15 @@ const apps = [
   ["kimi", "Kimi Code Desktop"],
 ];
 let configured = false;
+let languageManaged = false;
+function previewLanguage(restore: boolean) {
+  languageManaged = !restore;
+  return {
+    ok: true,
+    managed: languageManaged,
+    message: restore ? "预览已恢复原语言偏好。" : "中文界面预览，未改动本机 Codex。",
+  };
+}
 let savedBaseUrl = OCEANWAY_API_BASE;
 let configuredApps: string[] = [];
 let savedImageModel: string | null = null;
@@ -64,6 +73,7 @@ mockIPC(async (command, args: any) => {
       installed:
         installedCli.has(appId) || (appId === "codex" && codexDesktopInstalled),
       desktopInstalled: appId === "codex" && codexDesktopInstalled,
+      codexLanguageManaged: appId === "codex" && languageManaged,
       configExists:
         !empty && !desktopOnly && ["codex", "claude"].includes(appId),
       configurable: true,
@@ -138,6 +148,11 @@ mockIPC(async (command, args: any) => {
       ),
     };
   }
+  if (command === "oceanway_codex_language") {
+    if (query.has("codexRunning") && !args.closeCodexConfirmed) throw "OCEANWAY_CODEX_CLOSE_REQUIRED";
+    query.delete("codexRunning");
+    return previewLanguage(args.restore);
+  }
   if (command === "oceanway_apply_config") {
     if (query.has("codexRunning") && args.request.apps.some((a: any) => a.appId === "codex")) {
       if (!args.request.closeCodexConfirmed) throw "OCEANWAY_CODEX_CLOSE_REQUIRED";
@@ -161,6 +176,8 @@ mockIPC(async (command, args: any) => {
       }
     }
     return {
+      codexLanguage: args.request.codexChinese && configuredApps.includes("codex")
+        ? previewLanguage(false) : undefined,
       results: args.request.apps.map((a: any) => ({
         appId: a.appId,
         ok: true,

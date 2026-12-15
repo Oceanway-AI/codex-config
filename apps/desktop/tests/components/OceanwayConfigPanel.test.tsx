@@ -33,6 +33,7 @@ vi.mock("@/lib/api/oceanway", () => ({
     detectApps: vi.fn(),
     checkKey: vi.fn(),
     apply: vi.fn(),
+    codexLanguage: vi.fn(),
     launch: vi.fn(),
   },
 }));
@@ -131,6 +132,87 @@ beforeEach(() => {
 });
 
 describe("Oceanway guided configuration", () => {
+  it("repairs and restores the Codex UI without a key or changing providers", async () => {
+    const user = userEvent.setup();
+    vi.mocked(oceanwayApi.connection).mockRejectedValueOnce("无法读取站点设置");
+    vi.mocked(oceanwayApi.codexLanguage)
+      .mockResolvedValueOnce({ ok: true, managed: true, message: "已验证简体中文" })
+      .mockResolvedValueOnce({ ok: true, managed: false, message: "已恢复原语言" });
+    mount("codex");
+    await user.click(await screen.findByRole("button", { name: "修复中文界面" }));
+    expect(await screen.findByText("已验证简体中文")).toBeVisible();
+    expect(oceanwayApi.codexLanguage).toHaveBeenCalledWith(false, false);
+    await user.click(screen.getByRole("button", { name: "打开 Codex" }));
+    expect(oceanwayApi.launch).toHaveBeenCalledWith("codex", false);
+    await user.click(screen.getByRole("button", { name: "恢复原语言偏好" }));
+    expect(await screen.findByText("已恢复原语言")).toBeVisible();
+    expect(oceanwayApi.codexLanguage).toHaveBeenLastCalledWith(true, false);
+    expect(screen.queryByRole("button", { name: "恢复原语言偏好" })).toBeNull();
+    expect(oceanwayApi.checkKey).not.toHaveBeenCalled();
+    expect(oceanwayApi.apply).not.toHaveBeenCalled();
+  });
+
+  it("only confirms closing running Codex after the user agrees to language repair", async () => {
+    const user = userEvent.setup();
+    vi.mocked(oceanwayApi.codexLanguage)
+      .mockRejectedValueOnce("OCEANWAY_CODEX_CLOSE_REQUIRED")
+      .mockRejectedValueOnce("OCEANWAY_CODEX_CLOSE_REQUIRED")
+      .mockResolvedValueOnce({ ok: true, managed: true, message: "已验证简体中文" });
+    mount();
+    await user.click(await screen.findByRole("button", { name: "修复中文界面" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "取消" }));
+    expect(oceanwayApi.codexLanguage).toHaveBeenCalledTimes(1);
+    expect(oceanwayApi.codexLanguage).toHaveBeenCalledWith(false, false);
+    await user.click(screen.getByRole("button", { name: "修复中文界面" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "已保存，退出并继续" }));
+    expect(await screen.findByText("已验证简体中文")).toBeVisible();
+    expect(oceanwayApi.codexLanguage).toHaveBeenLastCalledWith(false, true);
+    expect(oceanwayApi.apply).not.toHaveBeenCalled();
+  });
+
+  it("requires explicit opt-in, reports unverified Chinese separately and retries only language", async () => {
+    const user = userEvent.setup();
+    mount("codex");
+    await connect(user);
+    const checkbox = screen.getByRole("checkbox", { name: "启用中文界面" });
+    expect(checkbox).not.toBeChecked();
+    await user.click(checkbox);
+    vi.mocked(oceanwayApi.apply).mockResolvedValueOnce({
+      results: [{ appId: "codex", ok: true, message: "配置已保存", imageConfigured: true }],
+      codexLanguage: { ok: false, managed: true, message: "尚未验证中文界面" },
+      restartRequired: true, backupPath: "fixture/backups", imagesConfigured: true,
+    });
+    await user.click(screen.getByRole("button", { name: "一键配置" }));
+    expect(await screen.findByText("对话已配好")).toBeVisible();
+    expect(screen.getByText("尚未验证中文界面")).toBeVisible();
+    expect(screen.queryByText("准备好了，开始使用吧")).toBeNull();
+    expect(oceanwayApi.apply).toHaveBeenCalledWith(expect.objectContaining({codexChinese:true}));
+    vi.mocked(oceanwayApi.codexLanguage).mockResolvedValueOnce({ok:true,managed:true,message:"已验证简体中文"});
+    await user.click(screen.getByRole("button", {name:"修复中文界面"}));
+    expect(await screen.findByText("已验证简体中文")).toBeVisible();
+    expect(oceanwayApi.apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send a language choice if Codex is deselected", async () => {
+    const user = userEvent.setup();
+    mount();
+    await connect(user);
+    await user.click(screen.getByRole("checkbox", {name:"启用中文界面"}));
+    await user.click(screen.getByRole("checkbox", {name:"配置 Codex"}));
+    expect(screen.queryByRole("checkbox", {name:"启用中文界面"})).toBeNull();
+    await user.click(screen.getByRole("button", {name:"一键配置"}));
+    expect(vi.mocked(oceanwayApi.apply).mock.calls[0][0].codexChinese).toBeUndefined();
+  });
+
+  it("hides the desktop control on a CLI-only installation", async () => {
+    vi.mocked(oceanwayApi.detectApps).mockResolvedValueOnce([
+      { ...detectedApps()[0], desktopInstalled: false },
+    ]);
+    mount();
+    await screen.findByRole("checkbox", {name:"配置 Codex"});
+    expect(screen.queryByRole("button", {name:"修复中文界面"})).toBeNull();
+  });
+
   it("keeps the catalog usable and preserves a manual Codex protocol on retry", async () => {
     const user = userEvent.setup();
     const warning = "读取模型兼容信息（GET /api/platform/v1/public/offering）：HTTP 502";

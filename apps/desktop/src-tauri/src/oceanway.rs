@@ -57,6 +57,7 @@ pub struct DetectedApp {
     name: String,
     installed: bool,
     desktop_installed: bool,
+    codex_language_managed: bool,
     config_exists: bool,
     configurable: bool,
     install_available: bool,
@@ -93,6 +94,8 @@ pub struct ApplyRequest {
     #[serde(default)]
     close_codex_confirmed: bool,
     #[serde(default)]
+    codex_chinese: bool,
+    #[serde(default)]
     base_url: Option<String>,
     apps: Vec<AppSelection>,
     image_model: Option<String>,
@@ -119,6 +122,8 @@ pub struct AppResult {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplyResult {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    codex_language: Option<crate::oceanway_locale::LanguageResult>,
     results: Vec<AppResult>,
     restart_required: bool,
     backup_path: String,
@@ -543,7 +548,8 @@ pub async fn oceanway_detect_apps() -> Result<Vec<DetectedApp>, String> {
             else {crate::agent_desktops::find(&id).map(|path|path.is_some())};
             let installed=probe.as_ref().copied().unwrap_or(false);
             let install_available=!(id=="hermes" && cfg!(all(target_os="macos",target_arch="x86_64")));
-            DetectedApp {install_available,app_id:id.clone(),name,installed,desktop_installed:installed && id!="claude",
+            DetectedApp {codex_language_managed:id=="codex" && crate::oceanway_locale::managed(),
+                install_available,app_id:id.clone(),name,installed,desktop_installed:installed && id!="claude",
                 configurable:true,config_exists:config_paths(&id).map(|paths|paths.iter().any(|p|p.is_file())).unwrap_or(false),
                 reason:Some(if !install_available {"Hermes 暂未提供 Intel Mac 完整离线包".into()}else{match probe {Ok(true)=>"可以配置".into(),Ok(false)=>"尚未安装，请点击下载安装".into(),Err(e)=>e}})}
         })
@@ -1077,6 +1083,29 @@ fn ensure_local_codex_bridge(state: &AppState) -> Result<(), crate::AppError> {
     Ok(())
 }
 
+fn prepare_codex(confirmed: bool) -> Result<(), String> {
+    if confirmed {
+        crate::oceanway_desktop::close()?;
+    } else if crate::oceanway_desktop::running()? {
+        return Err("OCEANWAY_CODEX_CLOSE_REQUIRED".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn oceanway_codex_language(
+    restore: bool,
+    close_codex_confirmed: bool,
+) -> Result<crate::oceanway_locale::LanguageResult, String> {
+    let _guard = APPLY_LOCK.lock().await;
+    tauri::async_runtime::spawn_blocking(move || {
+        prepare_codex(close_codex_confirmed)?;
+        Ok(crate::oceanway_locale::apply(restore))
+    })
+    .await
+    .map_err(|_| "语言操作异常，请退出 Codex 后重试".to_owned())?
+}
+
 #[tauri::command]
 pub async fn oceanway_apply_config(
     state: tauri::State<'_, AppState>,
@@ -1106,11 +1135,7 @@ pub async fn oceanway_apply_config(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         if request.apps.iter().any(|app| app.app_id == "codex") {
-            if request.close_codex_confirmed {
-                crate::oceanway_desktop::close()?;
-            } else if crate::oceanway_desktop::running()? {
-                return Err("OCEANWAY_CODEX_CLOSE_REQUIRED".into());
-            }
+            prepare_codex(request.close_codex_confirmed)?;
         }
         let images_requested = request.image_model.as_deref().is_some_and(|model| !model.is_empty());
         let home = crate::config::get_app_config_dir();
@@ -1271,7 +1296,10 @@ pub async fn oceanway_apply_config(
             }
         }
         let restart_required = results.iter().any(|r| r.ok);
+        let codex_language = (request.codex_chinese && results.iter().any(|r| r.app_id == "codex" && r.ok))
+            .then(|| crate::oceanway_locale::apply(false));
         Ok(ApplyResult {
+            codex_language,
             results,
             restart_required,
             backup_path: backup.display().to_string(),
@@ -1368,6 +1396,19 @@ pub async fn oceanway_launch_app(app_id: String, restart: bool) -> Result<Launch
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn codex_desktop_language_is_opt_in_for_existing_clients() {
+        let mut input = serde_json::json!({
+            "apiKey": "test", "apps": [{"appId": "codex", "model": "gpt-5"}]
+        });
+        let original: ApplyRequest = serde_json::from_value(input.clone()).unwrap();
+        assert!(!original.codex_chinese);
+        input["codexChinese"] = serde_json::json!(true);
+        let opted_in: ApplyRequest = serde_json::from_value(input).unwrap();
+        assert!(opted_in.codex_chinese);
+        assert!(!opted_in.close_codex_confirmed);
+    }
+
     #[test]
     fn oceanway_codex_desktop_is_configurable_without_cli_and_cli_does_not_imply_desktop() {
         let desktop_only = json!({"name":"codex", "version":null, "desktop_installed":true});
@@ -1760,6 +1801,7 @@ mod tests {
             enable_video: false,
             api_key: "fixture".into(),
             close_codex_confirmed: false,
+            codex_chinese: false,
             base_url: None,
             apps: vec![AppSelection {
                 app_id: "codex".into(),

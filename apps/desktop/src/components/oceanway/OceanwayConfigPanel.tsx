@@ -33,10 +33,12 @@ import {
   type DetectedApp,
   type ModelCatalog,
   type ApplyResult,
+  type LanguageResult,
 } from "@/lib/api/oceanway";
 import type { AppId } from "@/lib/api";
 import type { CodexProtocol, WebsiteConnection } from "@/lib/api/oceanway";
 import { OCEANWAY_API_BASE } from "@/config/oceanway";
+import { CodexLanguageControls } from "./CodexLanguageControls";
 import { ModelSelection } from "./ModelSelection";
 import {
   compatibleConversationModels,
@@ -96,6 +98,8 @@ export function OceanwayConfigPanel({
   );
   const [editingImage, setEditingImage] = useState(false);
   const [catalog, setCatalog] = useState<ModelCatalog>();
+  const [codexChinese, setCodexChinese] = useState(false);
+  const [language, setLanguage] = useState<LanguageResult>();
   const [codexProtocol, setCodexProtocol] = useState<CodexProtocol>();
   const [selected, setSelected] = useState<string[]>([]);
   const [models, setModels] = useState<Record<string, string>>({});
@@ -105,7 +109,7 @@ export function OceanwayConfigPanel({
   const [imageModel, setImageModel] = useState("");
   const [enableVideo, setEnableVideo] = useState(false);
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
-  const [busy, setBusy] = useState<"load" | "check" | "save" | "launch" | null>(
+  const [busy, setBusy] = useState<"load" | "check" | "save" | "launch" | "language" | null>(
     "load",
   );
   const [error, setError] = useState("");
@@ -113,7 +117,7 @@ export function OceanwayConfigPanel({
   const [launchMessage, setLaunchMessage] = useState("");
   const [downloadMessage, setDownloadMessage] = useState("");
   const [restartApp, setRestartApp] = useState<string>();
-  const [confirmCloseCodex, setConfirmCloseCodex] = useState(false);
+  const [confirmCloseCodex, setConfirmCloseCodex] = useState<"save" | "repair" | "restore">();
   const [openingId, setOpeningId] = useState<string>();
   const generation = useRef(0);
   const initialized = useRef(false);
@@ -135,8 +139,12 @@ export function OceanwayConfigPanel({
     !busy;
   const step = result ? 3 : catalog ? 2 : 1;
   const appName = (id: string) => apps.find((a) => a.appId === id)?.name ?? id;
+  const codexApp = displayed.find((app) => app.appId === "codex");
+  const hasDesktop = codexApp?.desktopInstalled ?? codexApp?.installed;
+  const includeChinese = !!hasDesktop && selected.includes("codex") && codexChinese;
   const resultComplete =
     result?.results.length &&
+    result.codexLanguage?.ok !== false &&
     result.results.every((r) => r.ok && (!imageModel || r.imageConfigured) && (!enableVideo || r.videoConfigured));
 
   async function refresh() {
@@ -153,7 +161,11 @@ export function OceanwayConfigPanel({
           .map((job) => installer.check(job.appId)),
       );
       const [summary, detected] = await Promise.all([
-        oceanwayApi.connection(),
+        oceanwayApi.connection().catch((e) => {
+          // Desktop language repair is available even with an unreadable provider.
+          setError(errorText(e));
+          return undefined;
+        }),
         oceanwayApi.detectApps(),
       ]);
       const newlyAvailable = detected
@@ -167,7 +179,7 @@ export function OceanwayConfigPanel({
         )
         .map((a) => a.appId);
       setConnection(summary);
-      if (!addressEdited.current) setBaseUrl(summary.baseUrl);
+      if (summary && !addressEdited.current) setBaseUrl(summary.baseUrl);
       setApps(detected);
       setSelected((previous) => [
         ...new Set([
@@ -330,7 +342,7 @@ export function OceanwayConfigPanel({
   }
   async function save(closeCodexConfirmed = false) {
     if (!canSave) return;
-    setConfirmCloseCodex(false);
+    setConfirmCloseCodex(undefined);
     setBusy("save");
     setError("");
     setLaunchMessage("");
@@ -339,6 +351,7 @@ export function OceanwayConfigPanel({
         apiKey: key.trim(),
         ...(selected.includes("codex") && codexProtocol ? { codexProtocol } : {}),
         ...(codexChatBridge ? { codexChatBridge: true } : {}),
+        ...(includeChinese ? { codexChinese: true } : {}),
         ...(officialVideo && enableVideo ? { enableVideo: true } : {}),
         ...(closeCodexConfirmed ? { closeCodexConfirmed: true } : {}),
         baseUrl: catalog!.baseUrl,
@@ -352,6 +365,10 @@ export function OceanwayConfigPanel({
           : {}),
       });
       setResult(response);
+      if (response.codexLanguage) {
+        setLanguage(response.codexLanguage);
+        setCodexChinese(false);
+      }
       await queryClient.invalidateQueries();
       if (response.results.some((r) => r.ok)) {
         // Never persist the Key in the browser, including the preview.
@@ -360,7 +377,7 @@ export function OceanwayConfigPanel({
       }
     } catch (e) {
       if (errorText(e) === "OCEANWAY_CODEX_CLOSE_REQUIRED") {
-        setConfirmCloseCodex(true);
+        setConfirmCloseCodex("save");
       } else {
         setError(errorText(e));
       }
@@ -368,6 +385,45 @@ export function OceanwayConfigPanel({
       setBusy(null);
     }
   }
+  async function changeLanguage(restore: boolean, confirmed = false) {
+    if (busy) return;
+    setConfirmCloseCodex(undefined);
+    setBusy("language");
+    setError("");
+    setLaunchMessage("");
+    try {
+      const outcome = await oceanwayApi.codexLanguage(restore, confirmed);
+      setLanguage(outcome);
+      setCodexChinese(false);
+      setResult((current) => current && { ...current, codexLanguage: outcome });
+    } catch (e) {
+      if (errorText(e) === "OCEANWAY_CODEX_CLOSE_REQUIRED") {
+        setConfirmCloseCodex(restore ? "restore" : "repair");
+      } else {
+        setError(errorText(e));
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function languageControls() {
+    if (!hasDesktop) return null;
+    return (
+      <CodexLanguageControls
+        checked={includeChinese}
+        onChange={!result && catalog && selected.includes("codex") ? setCodexChinese : undefined}
+        managed={language?.managed ?? !!codexApp?.codexLanguageManaged}
+        disabled={!!busy}
+        running={busy === "language" || (busy === "save" && includeChinese)}
+        outcome={language}
+        onAction={(restore) => void changeLanguage(restore)}
+        showLaunch={!result}
+        onLaunch={() => void launch("codex", false)}
+      />
+    );
+  }
+
   async function launch(id: string, restart: boolean) {
     setOpeningId(id);
     setRestartApp(undefined);
@@ -868,6 +924,7 @@ export function OceanwayConfigPanel({
                               </div>
                             )}
                         </div>
+                        {app.appId === "codex" && languageControls()}
                         {app.appId === "codex" && codexChatBridge && (
                           <p className="px-4 pb-3 text-caption text-fg-2">
                             已选模型中有模型使用 Chat Completions。使用 Codex 时请保持 Oceanway Config 运行。
@@ -1100,6 +1157,9 @@ export function OceanwayConfigPanel({
                         </Button>
                       )}
                     </div>
+                    {item.appId === "codex" && result.codexLanguage && (
+                      <div className="-mx-4 mt-3">{languageControls()}</div>
+                    )}
                     {!item.ok && (
                       <p className="mt-3 break-words text-body text-danger-text">
                         {item.message}
@@ -1161,14 +1221,19 @@ export function OceanwayConfigPanel({
         </div>
       </div>
       <ConfirmDialog
-        isOpen={confirmCloseCodex}
+        isOpen={!!confirmCloseCodex}
         variant="info"
-        title="退出 Codex 后继续配置？"
+        title={confirmCloseCodex === "repair" ? "退出 Codex 后修复中文界面？"
+          : confirmCloseCodex === "restore" ? "退出 Codex 后恢复原语言偏好？"
+          : "退出 Codex 后继续配置？"}
         message="Codex 仍在运行。请保存工作并等当前任务结束。继续后会退出本机当前用户的 Codex 桌面、终端任务和后台服务。已保存的会话会保留。"
-        confirmText="已保存，退出并配置"
+        confirmText={confirmCloseCodex === "save" ? "已保存，退出并配置" : "已保存，退出并继续"}
         cancelText="取消"
-        onCancel={() => setConfirmCloseCodex(false)}
-        onConfirm={() => void save(true)}
+        onCancel={() => setConfirmCloseCodex(undefined)}
+        onConfirm={() => {
+          if (confirmCloseCodex === "save") void save(true);
+          else if (confirmCloseCodex) void changeLanguage(confirmCloseCodex === "restore", true);
+        }}
       />
       <ConfirmDialog
         isOpen={!!restartApp}

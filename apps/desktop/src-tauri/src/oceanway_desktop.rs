@@ -6,6 +6,10 @@ mod platform {
     // A portable install may only be discoverable while its window is still running.
     static LAST_HOST: Mutex<Option<String>> = Mutex::new(None);
 
+    pub(crate) fn previous_host() -> Option<String> {
+        LAST_HOST.lock().ok()?.clone()
+    }
+
     fn run(action: &str) -> Result<serde_json::Value, String> {
         let script = concat!(
             include_str!("oceanway_codex_windows.ps1"),
@@ -71,6 +75,8 @@ mod platform {
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) use platform::previous_host;
 pub use platform::{close, launch_codex, running};
 #[cfg(target_os = "windows")]
 pub use platform::installed;

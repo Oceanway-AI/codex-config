@@ -20,6 +20,23 @@ pnpm build
 cargo test --manifest-path apps/desktop/src-tauri/src/oceanway_images/test-harness/Cargo.toml
 ```
 
+## Codex 桌面中文（2026-12-15）
+
+本地开发分支 `codex/codex-chinese-ui`，对应 WP-CODEXCONFIG-010、DEV-X-07-001 v1.10、DEV-X-07-002 v1.12。方案评估与来源见 PROC-CFG-006。使用项目自有实现，未引入其他配置器的脚本或后台服务。
+
+- `oceanway_apply_config` 仅在 `codexChinese` 为真且 Codex 对话保存成功时附加 `codexLanguage`。独立命令 `oceanway_codex_language` 只接收恢复和退出确认两个布尔值。两条路径共用配置锁、退出确认和应用发现。
+- `src-tauri/src/oceanway_locale` 只在目标目录一致时写入 `[desktop].localeOverride`。原偏好按配置路径摘要保存在配置器数据目录下。恢复时不回滚其他配置和评估缓存。
+- 临时实例通过随机回环端口执行随包的固定语言检查，核对进程与端口归属，拒绝外部地址。检查只在 Codex 主页面运行，读取当前身份的 Statsig 层 `72216192`，必要时更新 `enable_i18n` 并重载。版本升级后要重验应用标识、页面地址、SDK 缓存结构、中文控件和退出清理。无可识别的界面证据时仅提示未验证。
+- 语言功能不依赖 Chat Completions 桥接。升级验证时不要在用户的工作实例上运行退出测试。macOS 实机用例使用单独的 HOME、CODEX_HOME、Electron 用户目录、虚拟凭据和不可用的本地地址，仅启动并关闭测试子进程。Windows 需分别实测已注册安装包和独立安装路径。
+
+在 `apps/desktop` 目录执行以下回归。最后一项仅限已安装兼容 Codex 的 macOS 测试机，会短暂显示测试窗口。
+
+```shell
+pnpm exec vitest run tests/config/oceanwayCodexLocale.test.ts tests/config/oceanwayNativeBridge.test.ts tests/components/OceanwayConfigPanel.test.tsx
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib oceanway -- --test-threads=1
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib oceanway_locale::platform::tests::isolated_offline_cold_start -- --ignored --exact --test-threads=1
+```
+
 ## 图片 MCP 回传恢复（2026-12-11）
 
 带图的工具结果使用标准 MCP image 块（PNG Base64），随后是完整任务 JSON text 块；此时不发送 structuredContent，避免 Codex 优先取结构化文字而丢图。无图状态仍保留 structuredContent。读取方按块类型读取，不固定 text 的位置。所有原任务字段与 manifest 保持原格式。

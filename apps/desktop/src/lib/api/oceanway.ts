@@ -33,6 +33,7 @@ export interface DetectedApp {
   name: string;
   installed: boolean;
   desktopInstalled?: boolean;
+  codexLanguageManaged?: boolean;
   configExists: boolean;
   configurable: boolean;
   installAvailable?: boolean;
@@ -41,6 +42,7 @@ export interface DetectedApp {
 export interface ApplyRequest {
   codexProtocol?: CodexProtocol;
   codexChatBridge?: boolean;
+  codexChinese?: boolean;
   enableVideo?: boolean;
   apiKey: string;
   closeCodexConfirmed?: boolean;
@@ -49,7 +51,13 @@ export interface ApplyRequest {
   imageModel?: string;
   allowedImageModels?: string[];
 }
+export interface LanguageResult {
+  ok: boolean;
+  managed: boolean;
+  message: string;
+}
 export interface ApplyResult {
+  codexLanguage?: LanguageResult;
   results: {
     appId: string;
     ok: boolean;
@@ -76,6 +84,8 @@ export const oceanwayApi = {
   detectApps: () => invoke<DetectedApp[]>("oceanway_detect_apps"),
   apply: (request: ApplyRequest) =>
     invoke<ApplyResult>("oceanway_apply_config", { request }),
+  codexLanguage: (restore: boolean, closeCodexConfirmed = false) =>
+    invoke<LanguageResult>("oceanway_codex_language", { restore, closeCodexConfirmed }),
   launch: (appId: string, restart: boolean) =>
     invoke<LaunchResult>("oceanway_launch_app", { appId, restart }),
 };

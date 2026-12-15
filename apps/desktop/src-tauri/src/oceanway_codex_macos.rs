@@ -8,6 +8,13 @@ use std::{
 
 static LAST_HOST: Mutex<Option<PathBuf>> = Mutex::new(None);
 
+pub(crate) fn previous_host() -> Option<PathBuf> {
+    LAST_HOST.lock().ok()?.clone().filter(|path| {
+        crate::codex_desktop_detection::macos_install_location(path)
+            && crate::codex_desktop_detection::macos_bundle_present(path)
+    })
+}
+
 mod windows {
     use super::*;
     use std::ffi::c_void;
@@ -218,7 +225,6 @@ pub fn close() -> Result<(), String> {
 }
 
 pub fn launch_codex(restart: bool) -> Result<Option<String>, String> {
-    let previous = LAST_HOST.lock().map_err(|_| "Codex 状态不可用")?.clone();
     let current = clients()?;
     if !restart && !current.is_empty() {
         return Err("OCEANWAY_CODEX_RESTART_REQUIRED".into());
@@ -227,12 +233,7 @@ pub fn launch_codex(restart: bool) -> Result<Option<String>, String> {
         .into_iter()
         .filter_map(|(_, exe)| bundle(&exe).map(Path::to_path_buf))
         .find(|p| crate::codex_desktop_detection::macos_install_location(p))
-        .or_else(|| {
-            previous.filter(|p| {
-                crate::codex_desktop_detection::macos_install_location(p)
-                    && crate::codex_desktop_detection::macos_bundle_present(p)
-            })
-        })
+        .or_else(previous_host)
         .or_else(crate::codex_desktop_detection::macos_installed_bundle);
     let Some(path) = target else {
         return Ok(None);

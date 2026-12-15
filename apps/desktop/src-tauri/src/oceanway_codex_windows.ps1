@@ -174,7 +174,7 @@ function Stop-CodexClients($initial) {
     throw "Codex 后台仍在运行（PID $($remaining.Process.Id -join ', ')）。请关闭正在使用 Codex 的终端或编辑器，再重试。"
 }
 
-function Open-CodexTarget($target) {
+function Open-CodexTarget($target, [string]$launchArguments = '') {
     # Use the registered identity. Do not count an already-running broker's PID
     # or a successful ShellExecute call as confirmation that a GUI opened.
     if ($target.AppId) {
@@ -199,11 +199,16 @@ public static class OceanwayCodexActivation {
 }
 '@
           }
-          [void][OceanwayCodexActivation]::Activate($target.AppId, '')
+          $activated = [OceanwayCodexActivation]::Activate($target.AppId, $launchArguments)
+          if ($launchArguments) { return $activated }
           return
         }
         catch { # Explorer can activate the same entry on systems that reject direct COM activation.
         }
+    }
+    if ($launchArguments) {
+        if ($target.AppId) { throw '无法确认临时 Codex 进程' }
+        return [Diagnostics.Process]::Start($target.Path, $launchArguments).Id
     }
     $shell = New-Object -ComObject Shell.Application
     try {
