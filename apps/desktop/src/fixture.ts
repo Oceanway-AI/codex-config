@@ -257,7 +257,20 @@ mockIPC(async (command, args: any) => {
     command === "get_managed_auth_statuses"
   )
     return [];
-  if (command === "plugin:app|version") return "0.1.3-fixture";
+  if (command === "plugin:app|version") return fixtureVersion;
+  if (command === "is_portable_mode") return false;
+  if (command === "plugin:updater|check") {
+    if (query.get("update") !== "available") return null;
+    return {
+      rid: 1,
+      currentVersion: fixtureVersion,
+      version: "0.0.1-fixture",
+      body: "这是启动更新提醒的界面预览，预览时不会下载或安装软件。",
+    };
+  }
+  if (command === "plugin:resources|close") return null;
+  if (command === "install_update_and_restart")
+    throw new Error("界面预览不能安装更新，请使用正式客户端。");
   if (command === "get_migration_result") return false;
   if (command === "get_init_error" || command === "take_tray_navigation")
     return null;

@@ -65,13 +65,17 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --lib oceanway_locale::
 
 [release.yml](../.github/workflows/release.yml) 是手动签名发布入口。选择已核对的源码分支或提交，填写用户可见的更新说明。版本取 `apps/desktop/package.json` 并核对 Tauri / Cargo 配置，正式通道只接受 `x.y.z`。三个平台均通过后生成 Release 草稿，包括 Windows EXE、macOS 两种架构 ZIP 与 `.app.tar.gz` 更新包、签名、`latest.json` 和 `SHA256SUMS.txt`。清单指向 `v<版本>` 的固定下载地址。重复执行只替换草稿资产，已公开版本需要递增版本后另发。
 
-0.1.7 候选版同时接入 WP-CODEXCONFIG-009、010、011 的下载加速、中文界面和模型偏好。更新清单使用 `https://download.oceanway.tech/docs/get-started/downloads/updates/latest.json`，应用清单、包和选包页从同域 `/downloads/agents/` 获取。用户也可直接访问[独立下载页](https://download.oceanway.tech/index.html)。新版客户端生效需要另行授权签名发布并升级。构建与发布前按[下载目录操作手册](../scripts/config-downloads/README.md)准备、同步和检查新版本。中国内地节点只从北京私有 TOS 读取公开下载对象。
+[0.1.7](https://github.com/Oceanway-AI/codex-config/releases/tag/v0.1.7) 已接入 WP-CODEXCONFIG-009、010、011 的下载加速、中文界面和模型偏好。更新清单使用 `https://download.oceanway.tech/docs/get-started/downloads/updates/latest.json`，应用清单、包和选包页从同域 `/downloads/agents/` 获取。用户也可直接访问[独立下载页](https://download.oceanway.tech/index.html)。新版客户端生效需要另行授权签名发布并升级。构建与发布前按[下载目录操作手册](../scripts/config-downloads/README.md)准备、同步和检查新版本。中国内地节点只从北京私有 TOS 读取公开下载对象。
 
 已发行的 0.1.6 仍从 `https://console.oceanway.tech/docs/get-started/downloads/updates/latest.json` 检查更新，内置应用安装地址也保留原值。Console 的 `oceanway-config-updates.timer` 只同步已有稳定 Release 到兼容入口。0.1.4 和 0.1.5 沿内置 GitHub latest 地址获取过渡更新，继续保留 GitHub 清单和资产。旧版 0.1.3 及之前须手动安装一次。便携版使用下载页面手动更新。
 
 签名使用仓库 Secret `TAURI_SIGNING_PRIVATE_KEY` 与可选的 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`，公钥固定在 `apps/desktop/src-tauri/tauri.conf.json`。本轮在本机受限配置目录保留私钥备份，不进入源码或制品。换签名密钥前先安排旧公钥客户端升级过渡版本，已有客户端验证信任链需单独核对。普通 PR 构建不读取签名私钥，签名构建使用 `--config src-tauri/tauri.updater.conf.json`。
 
 更新下载先完成签名验证，再执行已有安装、配置退出清理和重启流程。检查超时 30 秒，安装时重新核对用户确认版本，下载超时 10 分钟。下载失败、签名失败或版本已变化时保留明确错误并可重试。应用标识、数据目录与宿主文件的保留按 CFG-A10、28～30 在实际升级环境验证。
+
+WP-CODEXCONFIG-004 的 0.1.8 候选版在主窗口加载 1.5 秒后检查一次。提前手动检查会取消本次自动检查。仅启动检查发现新版时弹窗，“立即更新”即确认安装弹窗列出的版本。“稍后再说”或 Esc 只关闭本次提醒。侧栏、关于页和弹窗共享同一个更新任务。可运行 `pnpm preview:desktop`，打开 `/fixture.html?update=available` 预览弹窗，预览不会执行安装。
+
+Windows 原生升级用例 TC-CFG-UPDATE-04 通过 `gh workflow run verify-windows-desktop-package.yml --ref <待验分支> -f app=config-upgrade` 触发。仅在一次性 GitHub 托管机上运行。构建时用临时配置将起始版本降为 0.0.1，安装 NSIS 包，写入测试偏好和 Codex 配置。第一次点击“稍后再说”，检查手动入口后退出。第二次点击“立即更新”，让应用从正式下载源安装已签名的当前稳定版。脚本检查文件版本、可执行文件摘要变化、新进程窗口响应和配置保留。截图见运行的 `windows-update-dialog-*` 制品。该测试不签发新版或修改线上清单。签名发行后仍需核对正式版本间的升级。
 
 真实接入测试使用独立数据目录和 Agent 进程，按需求文档的验收编号记录结果，完成后清理测试环境。用户手册使用实际安装包的操作截图。
 
