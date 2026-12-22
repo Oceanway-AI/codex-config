@@ -167,9 +167,28 @@ jobs:
           TAURI_ENV_PLATFORM: windows
           TAURI_ENV_ARCH: x86_64
         run: |
-          $override = Join-Path $env:RUNNER_TEMP 'upgrade-test.json'
-          '{"version":"0.0.1"}' | Set-Content $override -Encoding utf8NoBOM
-          pnpm tauri build --bundles nsis --config $override
+          # The Windows ProductVersion string comes from Cargo, independently
+          # of Tauri's numeric version and the installer filename.
+          @'
+          const fs = require("node:fs");
+          const assert = require("node:assert/strict");
+          assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
+          const version = require("./package.json").version;
+          for (const path of ["package.json", "src-tauri/tauri.conf.json"]) {
+            const data = JSON.parse(fs.readFileSync(path, "utf8"));
+            assert.equal(data.version, version);
+            data.version = "0.0.1";
+            fs.writeFileSync(path, JSON.stringify(data, null, 2));
+          }
+          for (const path of ["src-tauri/Cargo.toml", "src-tauri/Cargo.lock"]) {
+            const data = fs.readFileSync(path, "utf8");
+            const entry = /name = "oceanway-config"\r?\nversion = "([^"]+)"/;
+            assert.equal(data.match(entry)?.[1], version);
+            fs.writeFileSync(path, data.replace(entry, text => text.replace(version, "0.0.1")));
+          }
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm tauri build --bundles nsis
       - name: Check postponement, signed upgrade and automatic relaunch
         env:
           NODE_PATH: ${{ runner.temp }}/driver/node_modules

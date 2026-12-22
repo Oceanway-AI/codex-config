@@ -24,7 +24,12 @@ async function main() {
     const dialog = page.getByRole("dialog").filter({
       hasText: "发现新版本 v" + target,
     });
-    await dialog.waitFor({ state: "visible", timeout: 55000 });
+    try {
+      await dialog.waitFor({ state: "visible", timeout: 55000 });
+    } catch (error) {
+      await page.screenshot({ path: "startup-failed-" + action + ".png" });
+      throw error;
+    }
     assert.match(await dialog.innerText(), /当前为 Oceanway Config v0\.0\.1/);
     const later = dialog.getByRole("button", { name: "稍后再说", exact: true });
     const install = dialog.getByRole("button", {
