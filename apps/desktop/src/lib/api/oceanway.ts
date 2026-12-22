@@ -21,7 +21,12 @@ export interface ConnectionSummary {
   configuredApps: string[];
   defaultImageModel: string | null;
   allowedImageModels?: string[];
-  appModels?: Record<string, { model: string; models: string[]; codexProtocol?: CodexProtocol }>;
+  appModels?: Record<string, {
+    model: string;
+    models: string[];
+    codexProtocol?: CodexProtocol;
+    confirmedTextModels?: string[];
+  }>;
 }
 export interface OceanwayModel {
   id: string;
@@ -51,6 +56,7 @@ export interface ApplyRequest {
   codexPreferences?: Partial<CodexPreferences>;
   codexProtocol?: CodexProtocol;
   codexChatBridge?: boolean;
+  confirmedTextModels?: string[];
   codexChinese?: boolean;
   enableVideo?: boolean;
   apiKey: string;

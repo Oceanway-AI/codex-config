@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 export function ModelSelection({
   label,
   choices,
+  manualChoices = [],
   selected,
   defaultModel,
   disabled,
@@ -13,19 +14,50 @@ export function ModelSelection({
 }: {
   label: string;
   choices: string[];
+  manualChoices?: string[];
   selected: string[];
   defaultModel: string;
   disabled: boolean;
   onChange: (models: string[], defaultModel: string) => void;
 }) {
   const [search, setSearch] = useState("");
-  const visible = choices.filter((id) =>
-    id.toLowerCase().includes(search.trim().toLowerCase()),
-  );
+  const matches = (id: string) =>
+    id.toLowerCase().includes(search.trim().toLowerCase());
+  const visible = choices.filter(matches);
+  const manual = manualChoices.filter(matches);
   function update(next: string[]) {
     onChange(
       next,
       next.includes(defaultModel) ? defaultModel : (next[0] ?? ""),
+    );
+  }
+  function renderChoice(id: string, requiresConfirmation: boolean) {
+    const checked = selected.includes(id);
+    return (
+      <label
+        key={id}
+        className="flex cursor-pointer items-center gap-3 rounded-control px-2 py-2 hover:bg-subtle"
+      >
+        <Checkbox
+          aria-label={`接入 ${label} ${id}`}
+          checked={checked}
+          disabled={
+            disabled ||
+            (!requiresConfirmation && selected.length === 1 && checked)
+          }
+          onCheckedChange={(next) =>
+            update(
+              next
+                ? [...selected, id]
+                : selected.filter((model) => model !== id),
+            )
+          }
+        />
+        <span className="min-w-0 break-all text-body">{id}</span>
+        {id === defaultModel && (
+          <span className="ml-auto shrink-0 text-caption text-fg-3">默认</span>
+        )}
+      </label>
     );
   }
   return (
@@ -43,7 +75,7 @@ export function ModelSelection({
           全选当前列表
         </Button>
       </div>
-      {choices.length > 5 && (
+      {choices.length + manualChoices.length > 5 && (
         <Input
           aria-label={`搜索${label}模型`}
           placeholder="搜索模型"
@@ -53,34 +85,16 @@ export function ModelSelection({
         />
       )}
       <div className="max-h-60 space-y-1 overflow-y-auto rounded-control border border-border bg-surface p-2">
-        {visible.map((id) => (
-          <label
-            key={id}
-            className="flex cursor-pointer items-center gap-3 rounded-control px-2 py-2 hover:bg-subtle"
-          >
-            <Checkbox
-              aria-label={`接入 ${label} ${id}`}
-              checked={selected.includes(id)}
-              disabled={
-                disabled || (selected.length === 1 && selected.includes(id))
-              }
-              onCheckedChange={(checked) =>
-                update(
-                  checked
-                    ? [...new Set([...selected, id])]
-                    : selected.filter((model) => model !== id),
-                )
-              }
-            />
-            <span className="min-w-0 break-all text-body">{id}</span>
-            {id === defaultModel && (
-              <span className="ml-auto shrink-0 text-caption text-fg-3">
-                默认
-              </span>
-            )}
-          </label>
-        ))}
-        {!visible.length && (
+        {visible.map((id) => renderChoice(id, false))}
+        {manual.length > 0 && (
+          <div role="group" aria-label="需要手动确认的模型">
+            <p className="border-t border-border px-2 pt-2 text-caption text-warning-text">
+              站点未明确以下模型的用途。请确认支持对话后逐个勾选。
+            </p>
+            {manual.map((id) => renderChoice(id, true))}
+          </div>
+        )}
+        {!visible.length && !manual.length && (
           <p className="p-2 text-caption text-fg-3">没有匹配的模型</p>
         )}
       </div>

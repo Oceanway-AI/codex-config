@@ -14,19 +14,17 @@ export function conversationProtocol(appId: string, defaultModel = ""): string {
   return "openai-chat";
 }
 
-export function compatibleConversationModels(
+function compatibleRows(
   appId: string,
   models: OceanwayModel[],
   defaultModel = "",
   manualProtocol?: CodexProtocol,
-): string[] {
+): OceanwayModel[] {
   if (appId === "codex") {
-    if (manualProtocol) return conversationModels(models);
-    return conversationModels(
-      models.filter(({ supportedProtocols }) =>
-        supportedProtocols === undefined ||
-        supportedProtocols.some((p) => p === "openai-chat" || p === "openai-responses"),
-      ),
+    if (manualProtocol) return models;
+    return models.filter(({ supportedProtocols }) =>
+      supportedProtocols === undefined ||
+      supportedProtocols.some((p) => p === "openai-chat" || p === "openai-responses"),
     );
   }
   if (appId === "claude-desktop") {
@@ -51,13 +49,32 @@ export function compatibleConversationModels(
     );
   }
   const protocol = conversationProtocol(appId, defaultModel);
-  return conversationModels(
-    models.filter(
-      (model) =>
-        model.supportedProtocols === undefined ||
-        model.supportedProtocols.includes(protocol),
-    ),
+  return models.filter(
+    (model) =>
+      model.supportedProtocols === undefined ||
+      model.supportedProtocols.includes(protocol),
   );
+}
+
+export function compatibleConversationModels(
+  appId: string,
+  models: OceanwayModel[],
+  defaultModel = "",
+  manualProtocol?: CodexProtocol,
+): string[] {
+  return conversationModels(compatibleRows(appId, models, defaultModel, manualProtocol));
+}
+
+export function conversationChoices(
+  appId: string,
+  models: OceanwayModel[],
+  defaultModel = "",
+  manualProtocol?: CodexProtocol,
+) {
+  const rows = compatibleRows(appId, models, defaultModel, manualProtocol);
+  const text = conversationModels(rows);
+  const manual = sortedIds(rows.filter((m) => m.modelType === undefined && !isImageModel(m.id)));
+  return { text, manual, all: [...text, ...manual] };
 }
 
 export function needsCodexBridge(models: OceanwayModel[], selected: string[]): boolean {
@@ -72,29 +89,23 @@ export function isImageModel(id: string): boolean {
     id,
   );
 }
-export function conversationModels(models: OceanwayModel[]): string[] {
-  // The native catalog resolves output modality before it reaches any picker.
-  return [...new Set(models.filter((m) => m.modelType === "text").map((m) => m.id))]
+function sortedIds(models: OceanwayModel[]): string[] {
+  return [...new Set(models.map((m) => m.id))]
     .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
 }
+export function conversationModels(models: OceanwayModel[]): string[] {
+  return sortedIds(models.filter((m) => m.modelType === "text"));
+}
 export function imageModels(models: OceanwayModel[]): string[] {
-  return [
-    ...new Set(
-      models
-        .filter((m) =>
-          m.modelType ? m.modelType === "image" : isImageModel(m.id),
-        )
-        .map((m) => m.id),
-    ),
-  ].sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+  return sortedIds(models.filter((m) =>
+    m.modelType ? m.modelType === "image" : isImageModel(m.id),
+  ));
 }
 
 export function recommendedImageModel(models: string[]): string {
-  // Prefer the verified Images API models; keep every available model selectable.
+  // The catalog is sorted newest first. Prefer versioned stable releases.
   return (
-    ["gpt-image-2", "gpt-image-1.5", "gpt-image-1"].find((id) =>
-      models.includes(id),
-    ) ??
+    models.find((id) => /^gpt-image-\d+(?:\.\d+)*$/i.test(id)) ??
     models.find((id) => !/preview|experimental/i.test(id)) ??
     models[0] ??
     ""

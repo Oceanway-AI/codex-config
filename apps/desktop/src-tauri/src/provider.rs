@@ -540,6 +540,9 @@ pub struct ProviderMeta {
     pub api_format: Option<String>,
     #[serde(default, rename = "oceanwayCodexChatModels", skip_serializing_if = "Vec::is_empty")]
     pub oceanway_codex_chat_models: Vec<String>,
+    /// Untyped catalog entries the user individually selected for conversation.
+    #[serde(default, rename = "oceanwayConfirmedTextModels", skip_serializing_if = "Vec::is_empty")]
+    pub oceanway_confirmed_text_models: Vec<String>,
     /// Codex Copilot only: absent or auto prefers advertised Responses, then Chat.
     /// Legacy `apiFormat` does not imply an explicit Copilot protocol override.
     #[serde(
