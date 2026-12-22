@@ -38,18 +38,80 @@ function Assert-InstalledVersion([string] $expected) {
         throw "Expected $expected at $exe, found $actual"
     }
 }
+
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+Add-Type -AssemblyName System.Drawing
+$root = [System.Windows.Automation.AutomationElement]::RootElement
+$children = [System.Windows.Automation.TreeScope]::Children
+$descendants = [System.Windows.Automation.TreeScope]::Descendants
+$all = [System.Windows.Automation.Condition]::TrueCondition
+
 function Start-TestApp {
-    # Only this disposable WebView gets a loopback endpoint for the UI driver.
-    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-    $listener.Start()
-    $script:port = $listener.LocalEndpoint.Port
-    $listener.Stop()
-    $flags = "--remote-debugging-address=127.0.0.1 --remote-debugging-port=$script:port"
-    return Start-Process $exe -Environment @{WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=$flags} -PassThru
+    $info = [System.Diagnostics.ProcessStartInfo]::new($exe)
+    $info.UseShellExecute = $false
+    $info.WorkingDirectory = Split-Path $exe
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::Start($info)
+    $process.BeginOutputReadLine()
+    $process.BeginErrorReadLine()
+    return $process
 }
-function Invoke-UpdateChoice([string] $action) {
-    node tests/native/config-update-ui.cjs $script:port $target $action
-    if ($LASTEXITCODE -ne 0) { throw "Update dialog failed: $action" }
+function Get-AppWindow($app) {
+    # The single-instance helper also owns a window. Require the product window.
+    foreach ($window in $root.FindAll($children, $all)) {
+        if ($window.Current.ProcessId -eq $app.Id -and $window.Current.Name -eq 'Oceanway Config' -and
+            $window.Current.ClassName -eq 'Tauri Window' -and !$window.Current.IsOffscreen) {
+            return $window
+        }
+    }
+}
+function Wait-AppButton($app, [string] $label, [int] $seconds = 70) {
+    $deadline = (Get-Date).AddSeconds($seconds)
+    do {
+        Start-Sleep -Milliseconds 300
+        if ($app.HasExited) { throw "Process exited before showing $label" }
+        $window = Get-AppWindow $app
+        if (!$window) { continue }
+        foreach ($item in $window.FindAll($descendants, $all)) {
+            if ($item.Current.Name -eq $label -and $item.Current.IsEnabled -and
+                $item.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) {
+                return $item
+            }
+        }
+    } until ((Get-Date) -ge $deadline)
+    if ($window) { Save-TestWindow $window failed }
+    throw "No enabled '$label' in the Oceanway Config window of PID $($app.Id)"
+}
+function Invoke-AppButton($app, [string] $label) {
+    $button = Wait-AppButton $app $label
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Write-Host "Clicked $label (PID $($app.Id))"
+}
+function Save-TestWindow($window, [string] $action) {
+    $bounds = $window.Current.BoundingRectangle
+    $image = [System.Drawing.Bitmap]::new([int]$bounds.Width, [int]$bounds.Height)
+    $graphics = [System.Drawing.Graphics]::FromImage($image)
+    try {
+        $graphics.CopyFromScreen([int]$bounds.X, [int]$bounds.Y, 0, 0, $image.Size)
+        $image.Save((Join-Path $pwd "startup-$action.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+        $graphics.Dispose()
+        $image.Dispose()
+    }
+}
+function Assert-StartupDialog($app, [string] $action) {
+    $null = Wait-AppButton $app '稍后再说'
+    $null = Wait-AppButton $app '立即更新'
+    $window = Get-AppWindow $app
+    Save-TestWindow $window $action
+    $names = $window.FindAll($descendants, $all) | ForEach-Object { $_.Current.Name }
+    $message = ($names -join '') -replace '\s+', ''
+    if (!$message.Contains("发现新版本v$target") -or !$message.Contains("当前为OceanwayConfigv$sourceVersion")) {
+        throw 'Unexpected versions in the startup dialog'
+    }
+    Write-Host "PASS: startup dialog $sourceVersion -> $target, both choices are enabled"
 }
 function Assert-Data {
     $saved = Get-Content $settings -Raw | ConvertFrom-Json
@@ -67,7 +129,10 @@ foreach ($file in @($settings, $codex)) {
 $configHash = (Get-FileHash $codex).Hash
 $oldHash = (Get-FileHash $exe).Hash
 $first = Start-TestApp
-Invoke-UpdateChoice later
+Assert-StartupDialog $first later
+Invoke-AppButton $first '稍后再说'
+Invoke-AppButton $first '软件更新'
+$null = Wait-AppButton $first '下载并安装'
 Assert-InstalledVersion $sourceVersion
 $first.Refresh()
 if ($first.HasExited -or !$first.CloseMainWindow() -or !$first.WaitForExit(30000)) {
@@ -77,7 +142,12 @@ Assert-Data
 Write-Host 'PASS: postponed without replacing the app, exited normally'
 
 $second = Start-TestApp
-Invoke-UpdateChoice install
+Assert-StartupDialog $second install
+# Do not click anything else. An extra confirmation would stall the test.
+Invoke-AppButton $second '立即更新'
+$null = Wait-AppButton $second '隐藏进度' 15
+Write-Host 'PASS: one click started the update'
+Save-TestWindow (Get-AppWindow $second) progress
 if (!$second.WaitForExit(600000)) { throw 'App did not yield to its updater' }
 # Never start the target here. A fresh process at the installed path must
 # come from the updater, and its window must remain alive.
@@ -85,13 +155,15 @@ $deadline = (Get-Date).AddSeconds(150)
 do {
     Start-Sleep -Seconds 2
     $running = Get-Process -Name 'oceanway-config' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -eq $exe -and $_.Id -ne $second.Id -and $_.MainWindowHandle -ne 0 } |
+        Where-Object { $_.Path -eq $exe -and $_.Id -ne $second.Id -and (Get-AppWindow $_) } |
         Select-Object -First 1
 } until ($running -or (Get-Date) -ge $deadline)
 if (!$running) { throw "Automatic relaunch failed, installed version: $(Get-InstalledVersion)" }
 Start-Sleep -Seconds 4
 $running.Refresh()
 if ($running.HasExited -or !$running.Responding) { throw 'Restarted app not responding' }
+$null = Wait-AppButton $running '登录 Oceanway 官网' 30
+Save-TestWindow (Get-AppWindow $running) restarted
 Assert-InstalledVersion $target
 if ((Get-FileHash $exe).Hash -eq $oldHash) { throw 'The executable was not replaced' }
 Assert-Data
