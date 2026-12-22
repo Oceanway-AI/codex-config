@@ -292,6 +292,90 @@ describe("Oceanway guided configuration", () => {
       apps: [{ appId: "codex", model: "qwen3.8-max", models: ["qwen3.8-max"] }],
     }));
   });
+  it("refreshes a custom catalog, retains valid choices and saves a new model without re-entering the Key", async () => {
+    const user = userEvent.setup();
+    const endpoint = "https://relay.example/customer/v1";
+    const chat = (id: string) => ({ id, modelType: "text", supportedProtocols: ["openai-chat"] });
+    const catalog = { baseUrl: endpoint, checkedAt: "fixture" };
+    vi.mocked(oceanwayApi.checkKey)
+      .mockResolvedValueOnce({ ...catalog, models: [chat("gpt-6.2-sol"), chat("gpt-removed")] })
+      .mockResolvedValueOnce({ ...catalog, models: [chat("gpt-6.2-sol"), chat("gpt-6.3-astra")] });
+    render(<QueryClientProvider client={new QueryClient()}>
+      <OceanwayConfigPanel appId="codex" websiteImport={{ endpoint, apiKey: "fixture-key" }} />
+    </QueryClientProvider>);
+    await user.click(await screen.findByRole("button", { name: "刷新模型" }));
+    expect(oceanwayApi.checkKey).toHaveBeenLastCalledWith("fixture-key", endpoint);
+    const primary = await expandModel(user, "Codex");
+    expect(primary).toHaveValue("gpt-6.2-sol");
+    expect(screen.queryByText("gpt-removed")).toBeNull();
+    const choice = screen.getByRole("checkbox", { name: "接入 Codex 对话 gpt-6.3-astra" });
+    expect(choice).not.toBeChecked();
+    await user.click(choice);
+    await user.selectOptions(primary, "gpt-6.3-astra");
+    await user.click(screen.getByRole("button", { name: "一键配置" }));
+    expect(oceanwayApi.apply).toHaveBeenCalledWith(expect.objectContaining({
+      baseUrl: endpoint, codexChatBridge: true,
+      apps: [{ appId: "codex", model: "gpt-6.3-astra", models: ["gpt-6.2-sol", "gpt-6.3-astra"] }],
+    }));
+  });
+  it("requires an individual choice for an untyped alias and never includes media in that choice", async () => {
+    const user = userEvent.setup();
+    vi.mocked(oceanwayApi.checkKey).mockResolvedValueOnce({
+      baseUrl: "https://console.oceanway.tech/v1", checkedAt: "fixture",
+      models: [
+        { id: "gpt-alias" }, { id: "another-alias" },
+        { id: "gpt-film", modelType: "video" }, { id: "voice", modelType: "audio" },
+        { id: "gpt-stable", modelType: "text" },
+      ],
+    });
+    mount("codex");
+    await connect(user);
+    const primary = await expandModel(user, "Codex");
+    const alias = screen.getByRole("checkbox", { name: "接入 Codex 对话 gpt-alias" });
+    expect(alias).not.toBeChecked();
+    expect(screen.queryByText("gpt-film")).toBeNull();
+    expect(screen.queryByText("voice")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "全选当前列表" }));
+    expect(alias).not.toBeChecked();
+    await user.click(alias);
+    await user.selectOptions(primary, "gpt-alias");
+    await user.click(screen.getByRole("button", { name: "一键配置" }));
+    expect(oceanwayApi.apply).toHaveBeenCalledWith(expect.objectContaining({
+      confirmedTextModels: ["gpt-alias"],
+      apps: [{ appId: "codex", model: "gpt-alias", models: ["gpt-stable", "gpt-alias"] }],
+    }));
+  });
+  it("restores only individually confirmed aliases and discards them if a refresh identifies media", async () => {
+    const user = userEvent.setup();
+    const baseUrl = "https://relay.example/v1";
+    vi.mocked(oceanwayApi.connection).mockResolvedValueOnce({
+      configured: true, keyPreview: "已保存", baseUrl, configuredApps: ["codex"], defaultImageModel: null,
+      appModels: { codex: {
+        model: "manual", models: ["manual", "previously-text"], confirmedTextModels: ["manual"],
+      } },
+    });
+    vi.mocked(oceanwayApi.checkKey)
+      .mockResolvedValueOnce({ baseUrl, checkedAt: "first", models: [{ id: "manual" }, { id: "previously-text" }] })
+      .mockRejectedValueOnce("连接失败")
+      .mockResolvedValueOnce({ baseUrl, checkedAt: "second", models: [
+        { id: "manual", modelType: "video" }, { id: "previously-text" },
+      ] });
+    mount("codex");
+    await screen.findByPlaceholderText("Key 已保存，可直接连接");
+    await user.click(screen.getByRole("button", { name: "连接并继续" }));
+    const primary = await expandModel(user, "Codex");
+    expect(primary).toHaveValue("manual");
+    expect(screen.getByRole("checkbox", { name: "接入 Codex 对话 previously-text" })).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "刷新模型" }));
+    expect(await screen.findByText("连接失败")).toBeVisible();
+    expect(primary).toHaveValue("manual");
+    await user.click(screen.getByRole("button", { name: "刷新模型" }));
+    expect(screen.queryByRole("checkbox", { name: "接入 Codex 对话 manual" })).toBeNull();
+    expect(screen.getByRole("button", { name: "一键配置" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "接入 Codex 对话 previously-text" }));
+    expect(screen.getByRole("button", { name: "一键配置" })).toBeEnabled();
+    expect(oceanwayApi.checkKey).toHaveBeenLastCalledWith("", baseUrl);
+  });
   it("configures a custom chat-only text catalog for Codex using the local bridge", async () => {
     const user = userEvent.setup();
     const endpoint = "https://relay.example/v1";

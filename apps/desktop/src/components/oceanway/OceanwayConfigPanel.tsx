@@ -43,6 +43,7 @@ import { codexEdits, CodexPreferenceFields, type CodexDraft } from "./CodexPrefe
 import { ModelSelection } from "./ModelSelection";
 import {
   compatibleConversationModels,
+  conversationChoices,
   familyModels,
   needsCodexBridge,
   imageModels,
@@ -291,41 +292,43 @@ export function OceanwayConfigPanel({
       setCodexProtocol(restoredProtocol);
       setEnableVideo(!!(data.baseUrl === OCEANWAY_API_BASE && data.videoAvailable &&
         (retryingCatalog ? enableVideo : sameConnection && connection?.videoEnabled)));
+      const previouslyUntyped = new Set(
+        catalog?.models.filter((m) => m.modelType === undefined).map((m) => m.id),
+      );
       const selectionFor = (id: string) => {
-        const saved = retryingCatalog ? { model: models[id], models: selectedModels[id] ?? [] }
+        const saved = retryingCatalog
+          ? {
+              model: models[id],
+              models: selectedModels[id] ?? [],
+              confirmedTextModels: selectedModels[id]?.filter((model) => previouslyUntyped.has(model)),
+            }
           : sameConnection ? connection?.appModels?.[id] : undefined;
-        let choices = compatibleConversationModels(
+        let choices = conversationChoices(
           id,
           data.models,
           saved?.model,
           restoredProtocol,
         );
-        if (saved && !choices.includes(saved.model)) {
-          choices = compatibleConversationModels(id, data.models, "", restoredProtocol);
+        if (saved && !choices.all.includes(saved.model)) {
+          choices = conversationChoices(id, data.models, "", restoredProtocol);
         }
         const selected = saved?.models.filter((model) =>
-          choices.includes(model),
+          choices.text.includes(model) ||
+          (choices.manual.includes(model) && saved.confirmedTextModels?.includes(model)),
         );
-        const list = selected?.length ? selected : familyModels(id, choices);
+        const list = selected?.length ? selected : familyModels(id, choices.text);
         return {
           models: list,
           model:
             saved && list.includes(saved.model)
               ? saved.model
-              : recommendedModel(id, list),
+              : recommendedModel(id, list) || selected?.[0] || "",
         };
       };
-      setModels(
-        Object.fromEntries(
-          apps.map((a) => [a.appId, selectionFor(a.appId).model]),
-        ),
-      );
-      setSelectedModels(
-        Object.fromEntries(
-          apps.map((a) => [a.appId, selectionFor(a.appId).models]),
-        ),
-      );
-      setEditingModels({});
+      const selections = apps.map(({ appId }) => ({ appId, ...selectionFor(appId) }));
+      setModels(Object.fromEntries(selections.map((s) => [s.appId, s.model])));
+      setSelectedModels(Object.fromEntries(selections.map((s) => [s.appId, s.models])));
+      if (!retryingCatalog) setEditingModels({});
       const images = imageModels(data.models);
       const savedImages = (retryingCatalog ? selectedImages
         : sameConnection ? connection?.allowedImageModels : undefined)?.filter((id) => images.includes(id));
@@ -338,7 +341,8 @@ export function OceanwayConfigPanel({
       setShowKey(false);
     } catch (e) {
       if (current === generation.current) {
-        setCatalog(undefined);
+        // A failed refresh should not discard the user's current selections.
+        // Native apply always rechecks authorization against a fresh catalog.
         setError(errorText(e));
       }
     } finally {
@@ -352,8 +356,13 @@ export function OceanwayConfigPanel({
     setError("");
     setLaunchMessage("");
     try {
+      const chosen = new Set(selected.flatMap((id) => selectedModels[id]));
+      const confirmedTextModels = catalog!.models
+        .filter((m) => m.modelType === undefined && chosen.has(m.id))
+        .map((m) => m.id);
       const response = await oceanwayApi.apply({
         apiKey: key.trim(),
+        ...(confirmedTextModels.length ? { confirmedTextModels } : {}),
         ...(selected.includes("codex") && codexProtocol ? { codexProtocol } : {}),
         ...(codexChatBridge ? { codexChatBridge: true } : {}),
         ...(edits.changes ? { codexPreferences: edits.changes } : {}),
@@ -612,12 +621,26 @@ export function OceanwayConfigPanel({
                           : "服务已连接"}
                       </h3>
                       <p role="status" className="mt-1 text-caption text-fg-3">
-                        {catalog.models.length} 个可用模型{catalog.compatibilityWarning ? "，已保留授权模型列表" : "，已为你选好默认模型"}
+                        {catalog.models.length} 个可用模型{catalog.compatibilityWarning
+                          ? "，已保留授权模型列表"
+                          : selected.some((id) => !models[id])
+                            ? "，请为应用选择对话模型"
+                            : "，已为你选好默认模型"}
                       </p>
                       <p className="mt-1 break-all text-caption text-fg-3">
                         {catalog.baseUrl}
                       </p>
                     </div>
+                    <Button
+                      type="button"
+                      variant="quiet"
+                      size="compact"
+                      disabled={!!busy}
+                      onClick={() => void check()}
+                    >
+                      <RefreshCw className={cn("h-3.5 w-3.5", busy === "check" && "animate-spin")} />
+                      {catalog.compatibilityWarning ? "重新读取模型目录" : "刷新模型"}
+                    </Button>
                     <Button
                       variant="quiet"
                       size="compact"
@@ -743,8 +766,6 @@ export function OceanwayConfigPanel({
                 {catalog?.compatibilityWarning && !editingKey && (
                   <div role="status" className="mt-3 flex flex-wrap items-center gap-2 text-caption text-warning-text">
                     <span>{catalog.compatibilityWarning}</span>
-                    <Button type="button" variant="quiet" size="compact" disabled={!!busy}
-                      onClick={() => void check()}>重新读取模型目录</Button>
                   </div>
                 )}
               </section>
@@ -809,7 +830,7 @@ export function OceanwayConfigPanel({
                     const missingModel =
                       !!catalog && checked && !models[app.appId];
                     const isEditing = editingModels[app.appId] || missingModel;
-                    const compatible = compatibleConversationModels(
+                    const { text: compatible, manual } = conversationChoices(
                       app.appId,
                       catalog?.models ?? [],
                       models[app.appId],
@@ -960,7 +981,7 @@ export function OceanwayConfigPanel({
                                     const mode = event.target.value;
                                     const next = mode === "openai-chat" || mode === "openai-responses" ? mode : undefined;
                                     setCodexProtocol(next);
-                                    const choices = compatibleConversationModels("codex", catalog.models, "", next);
+                                    const choices = conversationChoices("codex", catalog.models, "", next).all;
                                     const kept = (selectedModels.codex ?? []).filter((id) => choices.includes(id));
                                     setSelectedModels((current) => ({ ...current, codex: kept }));
                                     setModels((current) => ({ ...current, codex: kept.includes(current.codex) ? current.codex : kept[0] ?? "" }));
@@ -976,7 +997,7 @@ export function OceanwayConfigPanel({
                             )}
                             {missingModel && (
                               <p className="text-caption text-warning-text">
-                                {!compatible.length
+                                {!compatible.length && !manual.length
                                   ? `当前站点没有可确认与 ${app.name} 兼容的文本模型。`
                                   : "请选择至少一个对话模型并设置默认模型。"}
                               </p>
@@ -984,16 +1005,17 @@ export function OceanwayConfigPanel({
                             <ModelSelection
                               label={`${app.name} 对话`}
                               choices={modelChoices}
+                              manualChoices={manual}
                               selected={selectedModels[app.appId] ?? []}
                               defaultModel={models[app.appId] ?? ""}
                               disabled={!!busy}
                               onChange={(list, primary) => {
-                                const supported = compatibleConversationModels(
+                                const supported = conversationChoices(
                                   app.appId,
                                   catalog.models,
                                   primary,
                                   codexProtocol,
-                                );
+                                ).all;
                                 const compatibleList = list.filter((id) =>
                                   supported.includes(id),
                                 );

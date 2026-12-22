@@ -62,25 +62,8 @@ pub(super) fn is_oceanway_endpoint(url: &Url) -> bool {
 }
 
 pub(super) fn catalog_image_model(row: &serde_json::Value) -> bool {
-    if let Some(kind) = row.get("modelType").or_else(|| row.get("model_type")).and_then(|v|v.as_str()) {
-        return kind == "image";
-    }
-    // New API allows arbitrary model aliases. Its endpoint metadata identifies
-    // image models even when their names contain no familiar image-family tag.
-    if row["supported_endpoint_types"].as_array().is_some_and(|types|
-        types.iter().any(|kind|kind.as_str()==Some("image-generation")))
-        || row.get("supportedProtocols").or_else(||row.get("supported_protocols"))
-            .and_then(|types|types.as_array()).is_some_and(|types|
-                types.iter().any(|kind|kind.as_str()==Some("openai-images"))) {
-        return true;
-    }
-    row["id"].as_str().is_some_and(image_model_id)
-}
-
-pub(crate) fn image_model_id(id: &str) -> bool {
-    let id = id.to_ascii_lowercase();
-    ["gpt-image", "dall-e", "imagen", "flux", "stable-diffusion", "nano-banana"].iter().any(|part|id.contains(part))
-        || id.split(['-', '_', '/']).any(|part| part == "image")
+    let id = row["id"].as_str().unwrap_or_default();
+    super::model_output_type(id, row) == Some("image")
 }
 
 fn valid_model(model: &str) -> bool {
@@ -342,6 +325,9 @@ mod catalog_tests {
         assert!(catalog_image_model(&json!({"id":"oceanway-drawing","supported_endpoint_types":["openai","image-generation"]})));
         assert!(catalog_image_model(&json!({"id":"studio-v2","supported_protocols":["openai-images"]})));
         assert!(catalog_image_model(&json!({"id":"studio-v3","supportedProtocols":["openai-images"]})));
+        assert!(catalog_image_model(&json!({"id":"alias","outputModalities":["image"],"supported_endpoint_types":["openai"]})));
+        assert!(catalog_image_model(&json!({"id":"alias","supported_endpoint_types":["/v1/images/generations"]})));
+        assert!(!catalog_image_model(&json!({"id":"alias","architecture":{"input_modalities":["image"],"output_modalities":["text"]}})));
         assert!(!catalog_image_model(&json!({"id":"chat-alias","supported_endpoint_types":["openai","gemini"]})));
         assert!(!catalog_image_model(&json!({"id":"video-image","model_type":"video","supported_endpoint_types":["image-generation"]})));
     }

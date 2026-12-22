@@ -18,7 +18,7 @@ def extract_tests(source: str) -> str:
         "oceanway_catalog_rejects_incomplete_or_changed_summary_pages",
         "oceanway_catalog_keeps_authorized_models_when_public_metadata_fails",
         "oceanway_test_catalog_enriches_only_key_entitled_models_and_not_video_consent",
-        "oceanway_id_only_gateways_recognize_exact_text_ids_but_never_override_media_metadata",
+        "oceanway_custom_catalog_uses_live_types_and_endpoints_without_a_text_id_list",
     ]
     tests = []
     for name in names:
@@ -36,21 +36,20 @@ def main() -> None:
     repo = Path(__file__).resolve().parents[1]
     rust = repo / "apps/desktop/src-tauri"
     source = (rust / "src/oceanway.rs").read_text(encoding="utf-8")
-    provider = (rust / "src/oceanway_images/provider.rs").read_text(encoding="utf-8")
+    metadata = (rust / "src/oceanway_images/model_metadata.rs").read_text(encoding="utf-8")
     start = source.index("#[derive(Clone, Serialize, Deserialize)]\npub struct Model")
     end = source.rfind("#[derive(Serialize)]", start, source.index("pub struct DetectedApp"))
     models = source[start:end]
     network = source[source.index("const MODEL_SUMMARIES_PATH:"):source.index("fn selected_codex_chat_models(")]
     parsing = source[source.index("fn catalog_model("):source.index("pub fn oceanway_mcp_details(")]
     parsing = parsing.rstrip().removesuffix("#[tauri::command]")
-    image = provider[provider.index("pub(crate) fn image_model_id("):provider.index("fn valid_model(")]
     content = (
         'use serde::{Serialize,Deserialize};\nuse serde_json::{Value,json};\n'
         'use std::{collections::HashSet,time::Duration};\n'
         'const ORIGIN: &str = "https://console.oceanway.tech";\n'
         'const API_BASE: &str = "https://console.oceanway.tech/v1";\n'
         + models + network + parsing
-        + "\nmod oceanway_images {\n" + image + "\n}\n"
+        + "\nmod oceanway_images {\n" + metadata + "\n}\n"
         + "#[cfg(test)] mod tests { use super::*;\n" + extract_tests(source) + "}\n"
         + '''#[tokio::main]
 async fn main() {
@@ -79,10 +78,9 @@ chrono = "={version('chrono')}"
 axum = "={version('axum')}"
 '''
     output = args.output.resolve()
-    (output / "src/resources").mkdir(parents=True, exist_ok=True)
+    (output / "src").mkdir(parents=True, exist_ok=True)
     (output / "src/main.rs").write_text(content, encoding="utf-8")
     (output / "Cargo.toml").write_text(manifest, encoding="utf-8")
-    (output / "src/resources/known_text_models.txt").write_bytes((rust / "src/resources/known_text_models.txt").read_bytes())
     evidence = {"source": "apps/desktop/src-tauri/src/oceanway.rs", "sha256": hashlib.sha256(source.encode()).hexdigest()}
     (output / "source.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({**evidence, "output": str(output)}))

@@ -103,6 +103,9 @@ pub struct ApplyRequest {
     #[serde(default)]
     base_url: Option<String>,
     apps: Vec<AppSelection>,
+    // Only an explicit individual selection may resolve an untyped catalog row.
+    #[serde(default)]
+    confirmed_text_models: HashSet<String>,
     image_model: Option<String>,
     #[serde(default)]
     allowed_image_models: Vec<String>,
@@ -376,8 +379,7 @@ fn attach_model_protocols(models: &mut [Model], offering: &Value) -> Result<(), 
         };
         let caps = catalog_model(&model.id, row);
         // An authenticated media entry must not be promoted to chat by the public listing.
-        if !matches!(caps.model_type.as_deref(), Some("text"))
-            || matches!(model.model_type.as_deref(), None | Some("text")) {
+        if caps.model_type.is_some() && matches!(model.model_type.as_deref(), None | Some("text")) {
             model.model_type = caps.model_type;
         }
         model.supported_protocols = Some(if model.model_type.as_deref() == Some("video")
@@ -397,7 +399,8 @@ fn selected_codex_chat_models(selection: &AppSelection, models: &[Model]) -> Vec
     }
     let selected = selection.selected_models();
     models.iter().filter(|model| selected.contains(&model.id)
-        && model.model_type.as_deref() == Some("text")
+        // Called after validate_selection has checked individual confirmations.
+        && matches!(model.model_type.as_deref(), Some("text") | None)
         && model.supported_protocols.as_ref().is_some_and(|protocols|
             protocols.iter().any(|p| p == "openai-chat")
             && !protocols.iter().any(|p| p == "openai-responses")))
@@ -428,35 +431,22 @@ fn catalog_model(id: &str, row: &Value) -> Model {
     let caps = row.get("supportedProtocols").or_else(|| row.get("supported_protocols"))
         .and_then(Value::as_array);
     let endpoints = row.get("supported_endpoint_types").and_then(Value::as_array);
-    let protocols = caps.or(endpoints).map(|values| values.iter().filter_map(Value::as_str)
+    let protocols: Option<Vec<String>> = caps.or(endpoints).map(|values| values.iter().filter_map(Value::as_str)
         .map(|kind| match kind {
             "openai" if caps.is_none() => "openai-chat",
             "/v1/chat/completions" => "openai-chat",
             "openai-response" | "/v1/responses" => "openai-responses",
+            "/v1/messages" => "anthropic-messages",
             "anthropic" if caps.is_none() => "anthropic-messages",
             other => other,
         }.to_owned()).collect());
-    let hints: Vec<_> = caps.into_iter().chain(endpoints).flatten().filter_map(Value::as_str).collect();
-    let name = id.to_ascii_lowercase();
-    let declared = row.get("modelType").or_else(|| row.get("model_type")).and_then(Value::as_str);
-    let kind = if declared.is_some_and(|k| k != "text") {
-        declared
-    } else if hints.iter().any(|p| p.contains("video")) || name.contains("video") ||
-        ["seedance", "veo", "kling", "sora", "wan-", "minimax-h3", "gemini-omni-1.2-flash"]
-            .iter().any(|s| name.rsplit('/').next().unwrap_or(&name).starts_with(s)) {
-        Some("video")
-    } else if hints.iter().any(|p| matches!(*p, "openai-images" | "image-generation"))
-        || crate::oceanway_images::image_model_id(id) {
-        Some("image")
-    } else if ["embedding","rerank","whisper","tts","transcri","moderation","audio","realtime"].iter()
-        .any(|s| name.contains(s) || hints.iter().any(|p| p.contains(s))) {
-        Some("other")
-    } else if declared == Some("text") || include_str!("resources/known_text_models.txt").lines().any(|known| known == id) {
-        Some("text")
-    } else {
-        // A generic HTTP transport does not establish an unknown alias's output modality.
-        None
-    };
+    let kind = crate::oceanway_images::model_output_type(id, row).or_else(|| {
+        // New API maps "openai" to Chat Completions. Mixed transports (e.g. Gemini
+        // and Chat) can also describe image aliases, so don't auto-select them.
+        let protocols = protocols.as_ref()?;
+        (!protocols.is_empty() && protocols.iter().all(|p| matches!(p.as_str(),
+            "openai-chat" | "openai-responses" | "anthropic-messages"))).then_some("text")
+    });
     Model { id: id.into(), supported_protocols: protocols, model_type: kind.map(str::to_owned) }
 }
 
@@ -656,6 +646,11 @@ fn provider_model_selection(app: &str, provider: &Provider) -> Option<Value> {
     else if app == "dsh" { settings["defaultModel"].as_str().map(str::to_owned).unwrap_or_else(||models.first().cloned().unwrap_or_default()) }
     else { models.first()?.clone() };
     let mut result = json!({"model":model,"models":models});
+    if let Some(meta) = &provider.meta {
+        if !meta.oceanway_confirmed_text_models.is_empty() {
+            result["confirmedTextModels"] = json!(meta.oceanway_confirmed_text_models);
+        }
+    }
     if app == "codex" {
         if let Some(protocol) = settings.get("oceanwayCodexProtocol") {
             result["codexProtocol"] = protocol.clone();
@@ -952,7 +947,8 @@ fn validate_selection(request: &ApplyRequest, models: &[Model]) -> Result<(), St
         for model in selection.selected_models() {
             let row = models.iter().find(|row| row.id == model)
                 .ok_or_else(|| format!("当前 Key 无权使用模型 {model}"))?;
-            if row.model_type.as_deref() != Some("text") {
+            let confirmed = row.model_type.is_none() && request.confirmed_text_models.contains(&model);
+            if row.model_type.as_deref() != Some("text") && !confirmed {
                 return Err(format!("{model} 不是已确认的文本模型，不能设为对话模型。图片和视频请通过 MCP 使用。"));
             }
             let protocol = conversation_protocol(&selection.app_id, &selection.model);
@@ -1184,6 +1180,13 @@ pub async fn oceanway_apply_config(
             let outcome = (|| -> Result<(), String> {
                 let app = app_type(&selection.app_id)?;
                 let mut provider = provider_for_base(&selection, &key, &base)?;
+                let confirmed: Vec<_> = selection.selected_models().into_iter()
+                    .filter(|id| request.confirmed_text_models.contains(id)
+                        && models.iter().any(|row| row.id == *id && row.model_type.is_none()))
+                    .collect();
+                if !confirmed.is_empty() {
+                    provider.meta.get_or_insert_with(Default::default).oceanway_confirmed_text_models = confirmed;
+                }
                 if app == AppType::Codex {
                     if let Some(protocol) = request.codex_protocol {
                         provider.settings_config["oceanwayCodexProtocol"] = json!(protocol);
@@ -1512,6 +1515,27 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "Read-only custom catalog check. Set OCEANWAY_TEST_BASE_URL and OCEANWAY_TEST_MODEL, pipe the Key on stdin"]
+    async fn live_custom_model_picker_catalog() {
+        let base = std::env::var("OCEANWAY_TEST_BASE_URL").unwrap();
+        let id = std::env::var("OCEANWAY_TEST_MODEL").unwrap();
+        let normalized = resolve_base(Some(&base)).unwrap();
+        assert!(normalized.starts_with("https://") && capability_origin(&normalized).is_none());
+        let mut key = String::new();
+        std::io::stdin().read_line(&mut key).unwrap();
+        assert!(!key.trim().is_empty());
+        let catalog = oceanway_check_key(key, Some(base)).await.unwrap();
+        assert_eq!(catalog.base_url, normalized);
+        let request: ApplyRequest = serde_json::from_value(json!({
+            "apiKey": "", "apps": [{"appId": "codex", "model": id}]
+        })).unwrap();
+        validate_selection(&request, &catalog.models).unwrap();
+        let chat = selected_codex_chat_models(&request.apps[0], &catalog.models);
+        println!("CHAT_BRIDGE={}", !chat.is_empty());
+        println!("PICKER_CATALOG={}", serde_json::to_string(&catalog).unwrap());
+    }
+
+    #[tokio::test]
     async fn oceanway_catalog_discovers_new_models_across_all_summary_pages() {
         use axum::{extract::Query, http::HeaderMap, routing::get, Json, Router};
         use std::{collections::HashMap, sync::{Arc, atomic::{AtomicUsize, Ordering}}};
@@ -1648,7 +1672,7 @@ mod tests {
     #[test]
     fn oceanway_manual_protocol_only_overrides_codex_transport_for_entitled_text() {
         let models = parse_models(&json!({"data":[
-            {"id":"gpt-6.2-sol","supported_protocols":[]}, {"id":"gpt-image-2"},
+            {"id":"gpt-6.2-sol","model_type":"text","supported_protocols":[]}, {"id":"gpt-image-2"},
             {"id":"wan-3.0"}, {"id":"custom-alias"}
         ]})).unwrap();
         let mut req: ApplyRequest = serde_json::from_value(json!({"apiKey":"fixture",
@@ -1703,7 +1727,7 @@ mod tests {
             {"id":"gemini-3-pro-image-preview","supported_endpoint_types":["gemini","openai"]},
             {"id":"gpt-image-2","supported_endpoint_types":["image-generation","openai"]},
             {"id":"wan-3.0","supported_endpoint_types":["openai-response"]},
-            {"id":"unknown","supported_endpoint_types":["openai-response"]}
+            {"id":"untyped"}
         ]})).unwrap();
         let mut request: ApplyRequest = serde_json::from_value(json!({
             "apiKey":"fixture", "apps":[{"appId":"codex","model":"gpt-6.2-sol"}]
@@ -1823,6 +1847,7 @@ mod tests {
             parse_models(&json!({"data":[{"id":"gpt-fixture"},{"id":"gpt-fixture"}]})).unwrap();
         assert_eq!(models.len(), 1);
         let request = ApplyRequest {
+            confirmed_text_models: HashSet::new(),
             codex_protocol: None,
             codex_preferences: Default::default(),
             codex_chat_bridge: false,
@@ -1924,14 +1949,69 @@ mod tests {
     }
 
     #[test]
-    fn oceanway_id_only_gateways_recognize_exact_text_ids_but_never_override_media_metadata() {
+    fn oceanway_saved_confirmation_stays_in_provider_metadata() {
+        let selection = AppSelection { app_id: "codex".into(), model: "alias".into(), models: vec![] };
+        let mut provider = provider_for(&selection, "fixture-key").unwrap();
+        let original = provider.settings_config.clone();
+        assert!(provider_model_selection("codex", &provider).unwrap().get("confirmedTextModels").is_none());
+        provider.meta.get_or_insert_with(Default::default).oceanway_confirmed_text_models = vec!["alias".into()];
+        let restored = serde_json::from_value(serde_json::to_value(&provider).unwrap()).unwrap();
+        assert_eq!(provider_model_selection("codex", &restored).unwrap()["confirmedTextModels"], json!(["alias"]));
+        assert_eq!(restored.settings_config, original);
+    }
+
+    #[test]
+    fn oceanway_manual_confirmation_is_per_id_and_never_overrides_permissions_media_or_protocol() {
+        let models = parse_models(&json!({"data":[
+            {"id":"manual"}, {"id":"other"},
+            {"id":"mixed","supported_endpoint_types":["openai","gemini"]},
+            {"id":"film","model_type":"video","supported_endpoint_types":["openai"]},
+            {"id":"photo","supported_endpoint_types":["openai","image-generation"]},
+            {"id":"voice","output_modalities":["audio"]},
+            {"id":"rank","modelType":"rerank"}
+        ]})).unwrap();
+        let mut req: ApplyRequest = serde_json::from_value(json!({
+            "apiKey":"test", "apps":[{"appId":"codex","model":"manual"}],
+            "confirmedTextModels":["manual","mixed","revoked","photo","film","voice","rank"]
+        })).unwrap();
+        validate_selection(&req, &models).unwrap();
+        req.apps[0].models = vec!["manual".into(), "mixed".into()];
+        validate_selection(&req, &models).unwrap();
+        assert_eq!(selected_codex_chat_models(&req.apps[0], &models), ["mixed"]);
+        req.apps[0].app_id = "claude".into();
+        assert!(validate_selection(&req, &models).unwrap_err().contains("不支持"));
+        req.apps[0].app_id = "codex".into();
+        req.codex_protocol = Some(CodexProtocol::Chat);
+        for id in ["other", "revoked", "film", "photo", "voice", "rank"] {
+            req.apps[0].models = vec!["manual".into(), id.into()];
+            assert!(validate_selection(&req, &models).is_err(), "{id}");
+        }
+        req.apps[0].models.clear();
+        for updated in [json!({"id":"changed"}), json!({"id":"manual","modelType":"image"})] {
+            let refreshed = parse_models(&json!({"data":[updated]})).unwrap();
+            assert!(validate_selection(&req, &refreshed).is_err());
+        }
+    }
+
+    #[test]
+    fn oceanway_custom_catalog_uses_live_types_and_endpoints_without_a_text_id_list() {
         for (row, expected) in [
-            (json!({"id":"gpt-5"}), Some("text")),
-            (json!({"id":"gpt-5-drawing-alias","supported_endpoint_types":["openai"]}), None),
+            (json!({"id":"gpt-5"}), None),
+            (json!({"id":"gpt-6.3-astra","supported_endpoint_types":["openai"]}), Some("text")),
+            (json!({"id":"any-vendor/new","supported_endpoint_types":["openai-response"]}), Some("text")),
+            (json!({"id":"custom","supportedProtocols":["anthropic-messages"]}), Some("text")),
+            (json!({"id":"text-alias","architecture":{"output_modalities":["text"]}}), Some("text")),
+            (json!({"id":"gpt-5-drawing-alias","supported_endpoint_types":["openai"]}), Some("image")),
+            (json!({"id":"photo","output_modalities":["image"],"supported_endpoint_types":["openai"]}), Some("image")),
+            (json!({"id":"clip","outputModalities":["video"],"supportedProtocols":["openai-chat"]}), Some("video")),
+            (json!({"id":"voice","output_modalities":["audio"],"supported_endpoint_types":["openai"]}), Some("other")),
+            (json!({"id":"vector","supported_endpoint_types":["openai","/v1/embeddings"]}), Some("other")),
+            (json!({"id":"alias","supported_endpoint_types":["gemini","openai"]}), None),
+            (json!({"id":"alias","supported_endpoint_types":["/v1/images/generations","openai"]}), Some("image")),
             (json!({"id":"gpt-5","supported_endpoint_types":["image-generation","openai"]}), Some("image")),
             (json!({"id":"qwen3.8-max","model_type":"video"}), Some("video")),
         ] {
-            assert_eq!(catalog_model(row["id"].as_str().unwrap(), &row).model_type.as_deref(), expected);
+            assert_eq!(catalog_model(row["id"].as_str().unwrap(), &row).model_type.as_deref(), expected, "{row}");
         }
     }
 

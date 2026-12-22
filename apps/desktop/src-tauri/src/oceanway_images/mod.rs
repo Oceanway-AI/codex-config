@@ -6,6 +6,7 @@
 
 pub mod image_api;
 pub mod mcp_stdio;
+mod model_metadata;
 mod provider;
 mod catalog;
 mod video_api;
@@ -16,7 +17,7 @@ pub use image_api::{
 };
 pub use provider::{configure, configure_at, configure_media_at, normalize_api_base, read_api_key, read_provider_summary, ProviderSummary, API_BASE};
 
-pub(crate) use provider::image_model_id;
+pub(crate) use model_metadata::model_output_type;
 
 use std::path::PathBuf;
 
