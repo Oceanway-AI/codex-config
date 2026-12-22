@@ -15,6 +15,7 @@ vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.1.4" }));
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: mocks.check }));
 vi.mock("@/lib/api", () => ({
   settingsApi: {
+    isPortable: async () => false,
     installUpdateAndRestart: mocks.install,
     openExternal: mocks.open,
   },

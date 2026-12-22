@@ -13,7 +13,7 @@ on:
     inputs:
       app:
         type: choice
-        options: [codex, claude-desktop]
+        options: [codex, claude-desktop, config-upgrade]
         default: codex
         required: true
       verify_language:
@@ -25,6 +25,7 @@ permissions:
   contents: read
 jobs:
   install:
+    if: inputs.app != 'config-upgrade'
     runs-on: windows-latest
     timeout-minutes: ${{ inputs.verify_language && 65 || 25 }}
     steps:
@@ -130,3 +131,53 @@ jobs:
             ${{ runner.temp }}/packages.json
             ${{ runner.temp }}/appx-events.txt
             ${{ runner.temp }}/dism-tail.txt
+
+  config-upgrade:
+    if: inputs.app == 'config-upgrade'
+    name: Verify Config startup and Windows self-update
+    runs-on: windows-latest
+    timeout-minutes: 65
+    defaults:
+      run:
+        working-directory: apps/desktop
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.3
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@1.94.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - name: Install test dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm install --prefix "$env:RUNNER_TEMP/driver" --ignore-scripts --no-audit --no-fund playwright-core@1.57.0
+      - name: Build disposable NSIS installer with a lower app version
+        env:
+          TAURI_ENV_PLATFORM: windows
+          TAURI_ENV_ARCH: x86_64
+        run: |
+          $override = Join-Path $env:RUNNER_TEMP 'upgrade-test.json'
+          '{"version":"0.0.1"}' | Set-Content $override -Encoding utf8NoBOM
+          pnpm tauri build --bundles nsis --config $override
+      - name: Check postponement, signed upgrade and automatic relaunch
+        env:
+          NODE_PATH: ${{ runner.temp }}/driver/node_modules
+        run: ./tests/native/config-update.windows.ps1
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: windows-update-dialog-${{ github.sha }}
+          path: apps/desktop/startup-*.png
+          if-no-files-found: ignore
+          retention-days: 7

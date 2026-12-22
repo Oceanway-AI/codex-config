@@ -24,6 +24,7 @@ export type GlobalPage =
   | "skillsDiscovery"
   | "prompts"
   | "sessions"
+  | "updates"
   | "apps";
 
 export type View = AppPage | GlobalPage | "settings";
@@ -61,6 +62,7 @@ const GLOBAL_PAGES: GlobalPage[] = [
   "skillsDiscovery",
   "prompts",
   "sessions",
+  "updates",
   "apps",
 ];
 
