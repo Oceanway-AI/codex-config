@@ -21,6 +21,7 @@ import {
   AgentInstallProgress,
   useAgentInstaller,
 } from "./AgentInstallProgress";
+import { ClaudeDesktopRuntime } from "./ClaudeDesktopRuntime";
 
 export function OceanwayAppsPage() {
   const installer = useAgentInstaller();
@@ -165,6 +166,7 @@ export function OceanwayAppsPage() {
                   </div>
                   <div className="mt-3">
                     <AgentInstallProgress appId={id} />
+                    {id === "claude-desktop" && <ClaudeDesktopRuntime />}
                   </div>
                   {app?.installAvailable === false && (
                     <p className="mt-3 text-caption text-fg-3">{app.reason}</p>

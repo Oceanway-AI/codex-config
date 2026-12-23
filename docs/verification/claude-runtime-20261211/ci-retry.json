@@ -1,0 +1,810 @@
+{
+  "conclusion": "",
+  "headSha": "8e38e89a161f74823c4b544b366306d325720695",
+  "jobs": [
+    {
+      "completedAt": "0001-01-01T00:00:00Z",
+      "conclusion": "",
+      "databaseId": 149906912278,
+      "name": "Build macos-intel",
+      "startedAt": "2026-12-11T10:21:28Z",
+      "status": "in_progress",
+      "steps": [
+        {
+          "completedAt": "2026-12-11T10:21:33Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-11T10:21:29Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:40Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v6",
+          "number": 2,
+          "startedAt": "2026-12-11T10:21:33Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:47Z",
+          "conclusion": "success",
+          "name": "Run pnpm/action-setup@v4",
+          "number": 3,
+          "startedAt": "2026-12-11T10:21:40Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:22:09Z",
+          "conclusion": "success",
+          "name": "Run actions/setup-node@v6",
+          "number": 4,
+          "startedAt": "2026-12-11T10:21:47Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:22:41Z",
+          "conclusion": "success",
+          "name": "Run dtolnay/rust-toolchain@1.94.1",
+          "number": 5,
+          "startedAt": "2026-12-11T10:22:09Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:23:45Z",
+          "conclusion": "success",
+          "name": "Run Swatinem/rust-cache@v2",
+          "number": 6,
+          "startedAt": "2026-12-11T10:22:41Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:23:57Z",
+          "conclusion": "success",
+          "name": "Install dependencies",
+          "number": 7,
+          "startedAt": "2026-12-11T10:23:45Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:24:54Z",
+          "conclusion": "success",
+          "name": "Typecheck",
+          "number": 8,
+          "startedAt": "2026-12-11T10:23:57Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:34:54Z",
+          "conclusion": "success",
+          "name": "Test all desktop frontend features",
+          "number": 9,
+          "startedAt": "2026-12-11T10:24:54Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:34:56Z",
+          "conclusion": "success",
+          "name": "Test updater manifest",
+          "number": 10,
+          "startedAt": "2026-12-11T10:34:54Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test native updater and settings",
+          "number": 11,
+          "startedAt": "2026-12-11T10:34:56Z",
+          "status": "in_progress"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test native Oceanway services",
+          "number": 12,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Verify mirrored Claude component in an isolated profile",
+          "number": 13,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test image MCP delivery and recovery",
+          "number": 14,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test native Codex history",
+          "number": 15,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test native Claude history",
+          "number": 16,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test native prompt templates",
+          "number": 17,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test branded tray and desktop profile",
+          "number": 18,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test native Codex configuration projection",
+          "number": 19,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test Codex installation without Node.js",
+          "number": 20,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Test agent runtime installation",
+          "number": 21,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Build desktop installer",
+          "number": 22,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Build signed update",
+          "number": 23,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Upload signed update",
+          "number": 24,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Verify packaged MCP in an isolated home",
+          "number": 25,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Package macOS app",
+          "number": 26,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Run actions/upload-artifact@v6",
+          "number": 27,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Upload Windows executable for isolated integration tests",
+          "number": 28,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run Swatinem/rust-cache@v2",
+          "number": 53,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run actions/setup-node@v6",
+          "number": 54,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run pnpm/action-setup@v4",
+          "number": 55,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run actions/checkout@v6",
+          "number": 56,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        }
+      ],
+      "url": "https://github.com/Oceanway-AI/codex-config/actions/runs/48759655780/job/149906912278"
+    },
+    {
+      "completedAt": "0001-01-01T00:00:00Z",
+      "conclusion": "",
+      "databaseId": 149906912791,
+      "name": "Build windows-x64",
+      "startedAt": "2026-12-11T10:21:25Z",
+      "status": "in_progress",
+      "steps": [
+        {
+          "completedAt": "2026-12-11T10:21:28Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-11T10:21:26Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:34Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v6",
+          "number": 2,
+          "startedAt": "2026-12-11T10:21:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:38Z",
+          "conclusion": "success",
+          "name": "Run pnpm/action-setup@v4",
+          "number": 3,
+          "startedAt": "2026-12-11T10:21:34Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:45Z",
+          "conclusion": "success",
+          "name": "Run actions/setup-node@v6",
+          "number": 4,
+          "startedAt": "2026-12-11T10:21:38Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:57Z",
+          "conclusion": "success",
+          "name": "Run dtolnay/rust-toolchain@1.94.1",
+          "number": 5,
+          "startedAt": "2026-12-11T10:21:45Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:22:03Z",
+          "conclusion": "success",
+          "name": "Run Swatinem/rust-cache@v2",
+          "number": 6,
+          "startedAt": "2026-12-11T10:21:57Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:22:13Z",
+          "conclusion": "success",
+          "name": "Install dependencies",
+          "number": 7,
+          "startedAt": "2026-12-11T10:22:03Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:22:36Z",
+          "conclusion": "success",
+          "name": "Typecheck",
+          "number": 8,
+          "startedAt": "2026-12-11T10:22:13Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:28:56Z",
+          "conclusion": "success",
+          "name": "Test all desktop frontend features",
+          "number": 9,
+          "startedAt": "2026-12-11T10:22:36Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:28:57Z",
+          "conclusion": "success",
+          "name": "Test updater manifest",
+          "number": 10,
+          "startedAt": "2026-12-11T10:28:56Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:36:28Z",
+          "conclusion": "success",
+          "name": "Test native updater and settings",
+          "number": 11,
+          "startedAt": "2026-12-11T10:28:57Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:40:11Z",
+          "conclusion": "success",
+          "name": "Test native Oceanway services",
+          "number": 12,
+          "startedAt": "2026-12-11T10:36:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:41:33Z",
+          "conclusion": "success",
+          "name": "Verify mirrored Claude component in an isolated profile",
+          "number": 13,
+          "startedAt": "2026-12-11T10:40:11Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:56Z",
+          "conclusion": "success",
+          "name": "Test image MCP delivery and recovery",
+          "number": 14,
+          "startedAt": "2026-12-11T10:41:33Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:59Z",
+          "conclusion": "success",
+          "name": "Test native Codex history",
+          "number": 15,
+          "startedAt": "2026-12-11T10:42:56Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:43:00Z",
+          "conclusion": "success",
+          "name": "Test native Claude history",
+          "number": 16,
+          "startedAt": "2026-12-11T10:42:59Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:43:01Z",
+          "conclusion": "success",
+          "name": "Test native prompt templates",
+          "number": 17,
+          "startedAt": "2026-12-11T10:43:00Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:43:05Z",
+          "conclusion": "success",
+          "name": "Test branded tray and desktop profile",
+          "number": 18,
+          "startedAt": "2026-12-11T10:43:01Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:43:06Z",
+          "conclusion": "success",
+          "name": "Test native Codex configuration projection",
+          "number": 19,
+          "startedAt": "2026-12-11T10:43:05Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:43:07Z",
+          "conclusion": "success",
+          "name": "Test Codex installation without Node.js",
+          "number": 20,
+          "startedAt": "2026-12-11T10:43:06Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:43:08Z",
+          "conclusion": "success",
+          "name": "Test agent runtime installation",
+          "number": 21,
+          "startedAt": "2026-12-11T10:43:07Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Build desktop installer",
+          "number": 22,
+          "startedAt": "2026-12-11T10:43:08Z",
+          "status": "in_progress"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Build signed update",
+          "number": 23,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Upload signed update",
+          "number": 24,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Verify packaged MCP in an isolated home",
+          "number": 25,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Package macOS app",
+          "number": 26,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Run actions/upload-artifact@v6",
+          "number": 27,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Upload Windows executable for isolated integration tests",
+          "number": 28,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run Swatinem/rust-cache@v2",
+          "number": 53,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run actions/setup-node@v6",
+          "number": 54,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run pnpm/action-setup@v4",
+          "number": 55,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run actions/checkout@v6",
+          "number": 56,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        }
+      ],
+      "url": "https://github.com/Oceanway-AI/codex-config/actions/runs/48759655780/job/149906912791"
+    },
+    {
+      "completedAt": "0001-01-01T00:00:00Z",
+      "conclusion": "",
+      "databaseId": 149906912946,
+      "name": "Build macos-arm64",
+      "startedAt": "2026-12-11T10:21:25Z",
+      "status": "in_progress",
+      "steps": [
+        {
+          "completedAt": "2026-12-11T10:21:29Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-11T10:21:26Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:34Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v6",
+          "number": 2,
+          "startedAt": "2026-12-11T10:21:29Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:36Z",
+          "conclusion": "success",
+          "name": "Run pnpm/action-setup@v4",
+          "number": 3,
+          "startedAt": "2026-12-11T10:21:34Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:45Z",
+          "conclusion": "success",
+          "name": "Run actions/setup-node@v6",
+          "number": 4,
+          "startedAt": "2026-12-11T10:21:36Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:21:54Z",
+          "conclusion": "success",
+          "name": "Run dtolnay/rust-toolchain@1.94.1",
+          "number": 5,
+          "startedAt": "2026-12-11T10:21:45Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:22:25Z",
+          "conclusion": "success",
+          "name": "Run Swatinem/rust-cache@v2",
+          "number": 6,
+          "startedAt": "2026-12-11T10:21:54Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:22:33Z",
+          "conclusion": "success",
+          "name": "Install dependencies",
+          "number": 7,
+          "startedAt": "2026-12-11T10:22:25Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:23:10Z",
+          "conclusion": "success",
+          "name": "Typecheck",
+          "number": 8,
+          "startedAt": "2026-12-11T10:22:33Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:28:43Z",
+          "conclusion": "success",
+          "name": "Test all desktop frontend features",
+          "number": 9,
+          "startedAt": "2026-12-11T10:23:10Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:28:43Z",
+          "conclusion": "success",
+          "name": "Test updater manifest",
+          "number": 10,
+          "startedAt": "2026-12-11T10:28:43Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:34:18Z",
+          "conclusion": "success",
+          "name": "Test native updater and settings",
+          "number": 11,
+          "startedAt": "2026-12-11T10:28:43Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:39:24Z",
+          "conclusion": "success",
+          "name": "Test native Oceanway services",
+          "number": 12,
+          "startedAt": "2026-12-11T10:34:18Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:41:30Z",
+          "conclusion": "success",
+          "name": "Verify mirrored Claude component in an isolated profile",
+          "number": 13,
+          "startedAt": "2026-12-11T10:39:24Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:49Z",
+          "conclusion": "success",
+          "name": "Test image MCP delivery and recovery",
+          "number": 14,
+          "startedAt": "2026-12-11T10:41:30Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:51Z",
+          "conclusion": "success",
+          "name": "Test native Codex history",
+          "number": 15,
+          "startedAt": "2026-12-11T10:42:49Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:52Z",
+          "conclusion": "success",
+          "name": "Test native Claude history",
+          "number": 16,
+          "startedAt": "2026-12-11T10:42:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:52Z",
+          "conclusion": "success",
+          "name": "Test native prompt templates",
+          "number": 17,
+          "startedAt": "2026-12-11T10:42:52Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:54Z",
+          "conclusion": "success",
+          "name": "Test branded tray and desktop profile",
+          "number": 18,
+          "startedAt": "2026-12-11T10:42:52Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:54Z",
+          "conclusion": "success",
+          "name": "Test native Codex configuration projection",
+          "number": 19,
+          "startedAt": "2026-12-11T10:42:54Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:55Z",
+          "conclusion": "success",
+          "name": "Test Codex installation without Node.js",
+          "number": 20,
+          "startedAt": "2026-12-11T10:42:54Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-11T10:42:55Z",
+          "conclusion": "success",
+          "name": "Test agent runtime installation",
+          "number": 21,
+          "startedAt": "2026-12-11T10:42:55Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Build desktop installer",
+          "number": 22,
+          "startedAt": "2026-12-11T10:42:55Z",
+          "status": "in_progress"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Build signed update",
+          "number": 23,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Upload signed update",
+          "number": 24,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Verify packaged MCP in an isolated home",
+          "number": 25,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Package macOS app",
+          "number": 26,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Run actions/upload-artifact@v6",
+          "number": 27,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Upload Windows executable for isolated integration tests",
+          "number": 28,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run Swatinem/rust-cache@v2",
+          "number": 53,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run actions/setup-node@v6",
+          "number": 54,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run pnpm/action-setup@v4",
+          "number": 55,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        },
+        {
+          "completedAt": "0001-01-01T00:00:00Z",
+          "conclusion": "",
+          "name": "Post Run actions/checkout@v6",
+          "number": 56,
+          "startedAt": "0001-01-01T00:00:00Z",
+          "status": "pending"
+        }
+      ],
+      "url": "https://github.com/Oceanway-AI/codex-config/actions/runs/48759655780/job/149906912946"
+    }
+  ],
+  "status": "in_progress",
+  "url": "https://github.com/Oceanway-AI/codex-config/actions/runs/48759655780",
+  "checked_at": "2026-12-11T10:49:12.070770+00:00"
+}

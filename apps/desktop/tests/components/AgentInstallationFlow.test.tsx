@@ -56,6 +56,9 @@ beforeEach(() => {
   vi.mocked(oceanwayApi.detectApps).mockResolvedValue(detected(false));
   invoke.mockImplementation(
     async (command: string, args: Record<string, string>) => {
+      if (command === "oceanway_claude_desktop_runtime_status") {
+        return { stage: "idle", downloaded: 0, total: 0, message: "" };
+      }
       if (command === "oceanway_start_install") {
         status = {
           id: `install-${++sequence}`,
