@@ -26,4 +26,4 @@
 
 在仓库根执行 `pnpm --dir apps/desktop install --frozen-lockfile`。日常命令为 `pnpm dev`、`pnpm typecheck`、`pnpm test:desktop` 与 `pnpm build`。开发者可用 `pnpm preview:desktop` 查看模拟界面。在 `apps/desktop/` 按本目录 `package.json` 和 `.github/workflows/build.yml` 中的工作目录运行完整前端测试及对应 Rust 测试组。使用隔离配置、测试凭据与临时会话验证保存、恢复及历史保留，检查报告和测试产物须脱敏。
 
-`.github/workflows/build.yml` 在 PR 上验证 Windows 与两种 macOS 架构。推送到重建分支或从该分支手工触发，并在构建成功且仍是当前分支提交时，会替换 `oceanway-preview` 的可下载安装包。仅整理文档时沿 `docs/DEVELOPMENT_HANDOFF.md` 使用 `[skip ci]`。涉及程序或制品的合入核对预览发布授权，交接注明提交、平台、制品和实际发布结果。
+GitHub 托管 CI 验证原生三平台并保留限期检查附件。预览与正式版的签名核对、发布审批及分发统一从 ow-test2 发起。重建分支推送、手工构建和 PR 均不得自动改写下载入口。采用 Docs DEV-X-04-001 和 WP-INFRA-CICD-001。
