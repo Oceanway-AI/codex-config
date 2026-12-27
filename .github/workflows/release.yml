@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 # Produce the same verified installation packages as branch CI.
-# The development branch also updates the downloadable preview release.
+# CI artifacts only. Preview and stable distribution are gated on ow-test2.
 jobs:
   package:
     uses: ./.github/workflows/build.yml
