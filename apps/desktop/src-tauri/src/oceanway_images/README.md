@@ -1,6 +1,6 @@
 # Oceanway 原生图片模块
 
-产品需求和完整 MCP 设计统一见 [Oceanway Config 需求与功能说明](../../../../../docs/PROJECT_REQUIREMENTS.md#image-mcp)。本页提供代码入口与本地验证命令。
+产品规则见 [config.multimodal](https://github.com/Oceanway-AI/oceanway-docs/blob/main/openspec/specs/config/multimodal/spec.md)。以下验证命令在仓库根目录运行。
 
 ## 集成入口
 
