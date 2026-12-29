@@ -103,7 +103,7 @@ Windows 测试沿用本机代理，WSL 的 New API 测试经临时 loopback 桥�
 - `capability-summary.json`、`server-pr-status.json`、`direct-edits/`、`source-review/`：线上能力与 Grok 复现证据。
 - GUI、历史和 120 项回归证据在 `.artifacts/full-flow-retest-20261104/` 的 `gui-*`、`tests.log`；本轮未改变产品源码。
 
-本次发布包含已验证的 Console / New API 图片协议适配，由 GitHub Actions 构建 Windows x64、macOS Apple Silicon 和 macOS Intel，三平台检查完成后更新 `oceanway-preview`。Grok 本地图能力与上述无可用渠道的模型由平台继续处理。安装包对应提交和构建结果以 [GitHub Release](https://github.com/Oceanway-AI/codex-config/releases/tag/oceanway-preview) 为准。统一需求与 MCP 设计见 [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md#image-mcp)。
+本次发布包含已验证的 Console / New API 图片协议适配，由 GitHub Actions 构建 Windows x64、macOS Apple Silicon 和 macOS Intel，三平台检查完成后更新 `oceanway-preview`。Grok 本地图能力与上述无可用渠道的模型由平台继续处理。安装包对应提交和构建结果以 [GitHub Release](https://github.com/Oceanway-AI/codex-config/releases/tag/oceanway-preview) 为准。统一需求与 MCP 设计见 [PROJECT_REQUIREMENTS.md](https://github.com/Oceanway-AI/codex-config/blob/815567660c364763e03a20d900bd5168cb69d460/docs/PROJECT_REQUIREMENTS.md#image-mcp)。
 
 前轮测试 GUI 进程树已清理。Windows 两个临时目录的递归删除被自动审批以 `blocked by policy` 拦截，目录仍保留，位置记录在 `.artifacts/full-flow-retest-20261104/cleanup-result.json`。本轮环境清理、配置哈希和凭据扫描结果记录在本轮目录的 `cleanup-result.json`。
 

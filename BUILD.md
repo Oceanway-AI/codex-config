@@ -30,7 +30,7 @@ pnpm exec vite --port 3012 --host 127.0.0.1
 
 ```sh
 pnpm typecheck
-pnpm exec vitest run --maxWorkers=4 --minWorkers=1
+pnpm exec vitest run --maxWorkers=2 --minWorkers=1 --testTimeout=15000 --hookTimeout=15000
 pnpm build:renderer
 ```
 
@@ -41,12 +41,14 @@ cargo test --locked --lib oceanway -- --test-threads=1
 cargo test --locked --lib session_manager::providers::codex -- --test-threads=1
 cargo test --locked --lib session_manager::providers::claude -- --test-threads=1
 cargo test --locked --lib services::prompt::tests -- --test-threads=1
+cargo test --locked --lib tray::tests -- --test-threads=1
+cargo test --locked --lib claude_desktop_config::tests -- --test-threads=1
 cargo test --locked --lib live::project::codex::tests -- --test-threads=1
 cargo test --locked --lib codex_fresh_install -- --test-threads=1
 cargo test --locked --lib tool_install_runtime -- --test-threads=1
 ```
 
-当前功能验证结果见 [功能核验记录](docs/functional-verification.md)。
+图片 MCP 的独立测试见 [模块说明](apps/desktop/src-tauri/src/oceanway_images/README.md)。历史验证结果见 [功能核验记录](docs/functional-verification.md)。
 
 ## Windows x64
 
@@ -86,8 +88,8 @@ CI 使用 `ditto -c -k --keepParent` 将 `.app` 打包为：
 
 ## GitHub Actions
 
-[build.yml](.github/workflows/build.yml) 在 `codex/**`、main/master、PR 或手动触发时构建 Windows x64、macOS arm64 和 macOS Intel，依次执行依赖安装、typecheck、全量前端测试、七组原生测试、安装包构建和包内 MCP smoke。七组原生测试分别作为独立步骤执行，任一失败都会停止该平台的后续打包。
+[build.yml](.github/workflows/build.yml) 在 `codex/**`、main/master、PR 或手动触发时构建 Windows x64、macOS arm64 和 macOS Intel，依次执行依赖安装、typecheck、全量前端测试、分组原生测试、安装包构建和包内 MCP smoke。分组原生测试分别作为独立步骤执行，任一失败都会停止该平台的后续打包。
 
 产物名称为 `Oceanway-Config-<platform>-<commit>`；Windows 另有 `Oceanway-Config-windows-native-<commit>` 供隔离集成测试。Actions 产物保留 14 天。
 
-[release.yml](.github/workflows/release.yml) 手动复用同一构建流程。开发分支 `codex/oceanway-config-rebuild` 三个平台全部成功后，自动更新 `oceanway-preview` 测试版 Release；README 顶部的固定下载链接指向这些安装包。Release 说明登记源码提交和构建记录，附件提供 SHA256。正式版本、签名更新包和更新清单另行发布。
+[release.yml](.github/workflows/release.yml) 仅手动复用构建流程，检查不更新预览 Release 或下载入口。分发前按 [交付规则](.github/CD.md) 从 ow-test2 核验来源提交、三平台检查、签名、SHA-256 和目标授权。

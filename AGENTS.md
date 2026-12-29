@@ -2,28 +2,16 @@
 <!-- OceanWay project: codex-config -->
 ## OceanWay 项目协作规范
 
-开工与恢复先读[文档治理规范](<../operations/oceanway-docs/content/docs/01_组织与品牌/03_仓库与治理/BDOC-03-002_文档归属修订与交付状态规范.mdx>)、[本项目文档入口](<../operations/oceanway-docs/content/docs/03_项目/codex-config/index.mdx>)和 [oceanway-devops 统一技能](<../operations/oceanway-docs/governance/skills/oceanway-devops/SKILL.md>)。记录本次任务类型、已读步骤、PRD／FS／WP 与采用版本、实际证据和下一动作。链接以当前工程根目录为基准，路径不可读时定位本环境的 Docs checkout 并运行接入诊断。
+开工和恢复主动使用 [oceanway-devops](<../operations/oceanway-docs/governance/skills/oceanway-devops/SKILL.md>)。从当前目录运行已安装技能的 `node "$OW" context`，`OW` 是该技能的 `scripts/workflow.mjs` 绝对路径。核对工程、工作树、适用的工作区及各级 AGENTS 和本轮授权。按 context 核实的 Docs 根读取[治理规范](<../operations/oceanway-docs/content/docs/01_组织与品牌/03_仓库与治理/BDOC-03-002_文档归属修订与交付状态规范.mdx>)和[项目入口](<../operations/oceanway-docs/content/docs/03_项目/codex-config/index.mdx>)。相对链接失效时沿该根定位相同路径。来源冲突先核实，不沿用历史授权。
 
-1. 新需求先检索项目功能索引、`state/registry.json`、原名称和替代／修订关系，记录复用、修订、替代或新建结论。已有功能沿原 PRD／FS 的稳定 ID 维护。
-2. PRD 写目标与范围，FS 写规则与验收，WP 写本轮任务与完成条件，过程记录写具名事实。正文使用项目总览、功能、交付、工程与运行、历史五类目录，共享合同引用唯一维护入口。
-3. 追加、修改、删除同步原规范版本、验收映射和修订记录，核对消费者、数据、在途任务及旧结果的重验。已明确并获授权的任务持续推进，待决项关联受影响任务和所需决定。
-4. 测试按 [BDOC-03-005](<../operations/oceanway-docs/content/docs/01_组织与品牌/03_仓库与治理/BDOC-03-005_AI辅助测试与质量验证规范.mdx>) 维护大纲、用例 ID／版本、覆盖、实际批次、缺陷和重验。AI 用例预期以已确认 FS 为依据，结果引用实际工具证据，未执行项如实登记。
-5. 资源、构建、CI/CD、部署与运行按 [BDOC-03-006](<../operations/oceanway-docs/content/docs/01_组织与品牌/03_仓库与治理/BDOC-03-006_资源构建部署与运行规范.mdx>) 核对制品摘要、配置与数据版本、现场状态、并发、中断接续、迁移恢复及交接。操作采用当前任务授权和本工程环境规则。
-6. 开源改造及上游更新按 [BDOC-03-007](<../operations/oceanway-docs/content/docs/01_组织与品牌/03_仓库与治理/BDOC-03-007_开源项目接入与持续维护规范.mdx>) 保留来源与使用依据、原版证据、目标差异和维护安排。共同交付按 [BDOC-03-003](<../operations/oceanway-docs/content/docs/01_组织与品牌/03_仓库与治理/BDOC-03-003_跨项目交付结构与流转规范.mdx>) 关联总包、工程子范围及实际版本组合。
-7. 获准执行基线使用 Accepted，过程事实使用 Recorded。完成阶段及时更新 WP 的 `progress`、已完成项、`status_reviewed`、`status_evidence` 与结论范围，核对完成工作遗留的 Proposed。关联 WP 按阶段运行 start／close，满足本轮完成定义后登记 done。无 WP 的独立评估按具名记录交接。
-8. Docs 集中维护需求、功能与架构规范，代码仓维护源码说明、运行手册、脚本和脱敏原始证据。交付列明源码、规范、契约、用例、制品、环境、结果与剩余项。批次进展写入关联记录，AGENTS.md 维护长期工程规则。
-9. Docs 修改在 main 保留已有工作，依次运行 `pnpm docs:redirects`、`pnpm docs:test`、`pnpm docs:registry`、`pnpm docs:check`，核对后提交并立即推送 `origin main`。代码仓提交、PR 和发布采用本工程现行规则。
-10. 新建或接手项目时核对本文件、工程职责、真实命令与运行位置。成员接入及更新按 [BDOC-03-004](<../operations/oceanway-docs/content/docs/01_组织与品牌/03_仓库与治理/BDOC-03-004_团队技能接入与文档实操手册.mdx>) 执行 agents 检查、doctor 和实际会话演练。流程调整或发现缺口时同批修订共享技能、模板与检查，记录实际生效的仓库提交和范围。
-
-模板及填写规则见 [BDOC-04-001](<../operations/oceanway-docs/content/docs/01_组织与品牌/04_文档模板/01_通用与决策/BDOC-04-001_通用元数据模板.mdx>)。本节随共享技能维护，工程专属规则写在后续章节，并核对适用的子目录指令。
+1. 在 Docs 执行 `pnpm --silent agent find "业务原话"`，按产品与例外补查。用 `inspect` 核对能力条款、契约、实际调用和版本。说明已读步骤、基线与下一动作。只读讨论不写文件。
+2. 同一目标用 `resume` 接续原 Change。独立修复只记一份 Change，业务改变再改受影响的 Spec。并行前明确读写范围、前置和汇合条件，用 `plan` 核对已声明的 DAG。跨仓交接绑定实际工作树并用 `check` 复核原摘要。保留本地修改、首次失败与重验结果，外部动作未知时禁止重发。
+3. 工程维护源码说明、测试、运行手册和脱敏原始证据。需求、规则、决定与进度归 Docs。交付说明版本、实测结果和未验项。CI 使用 GitHub 托管，CD 经 ow-test2，合并和发布分别核对授权。工程专属约定见下文。
 <!-- oceanway:governance:end -->
 
-# Oceanway Config 重建分支
+# Oceanway Config
 
-`codex/oceanway-config-rebuild` 在 `apps/desktop/` 维护基于 CC Switch 的桌面应用。上游来源、版本及本地修改沿 [上游记录](apps/desktop/UPSTREAM.md) 与 [MIT 许可证](apps/desktop/LICENSE) 追溯。根目录旧版程序供对照，操作入口为 `pnpm dev:legacy`、`pnpm build:legacy`。
-
-需求查重从本项目 Docs 入口及原有 [重建需求与验收基线](docs/PROJECT_REQUIREMENTS.md) 进入。现行 PRD 为 DEV-X-07-001，FS 与验收映射为 DEV-X-07-002。按功能检索原章节，修订时沿这两个稳定 ID 维护版本与验收，并登记采用的原分支提交。工程交接、工具检查及运行记录见 [开发交接](docs/DEVELOPMENT_HANDOFF.md)。
-
-在仓库根执行 `pnpm --dir apps/desktop install --frozen-lockfile`。日常命令为 `pnpm dev`、`pnpm typecheck`、`pnpm test:desktop` 与 `pnpm build`。开发者可用 `pnpm preview:desktop` 查看模拟界面。在 `apps/desktop/` 按本目录 `package.json` 和 `.github/workflows/build.yml` 中的工作目录运行完整前端测试及对应 Rust 测试组。使用隔离配置、测试凭据与临时会话验证保存、恢复及历史保留，检查报告和测试产物须脱敏。
-
-GitHub 托管 CI 验证原生三平台并保留限期检查附件。预览与正式版的签名核对、发布审批及分发统一从 ow-test2 发起。重建分支推送、手工构建和 PR 均不得自动改写下载入口。采用 Docs DEV-X-04-001 和 WP-INFRA-CICD-001。
+- 桌面宿主在 `apps/desktop/`，默认分支 `codex/oceanway-config-rebuild`。根目录 `dev:legacy`、`build:legacy` 只供旧版对照。更新 CC Switch 前对照 [上游记录](apps/desktop/UPSTREAM.md) 和 [MIT 许可](apps/desktop/LICENSE)，保留 Oceanway 专属存储、品牌与应用标识。
+- 安装、配置、会话历史与更新查 `config.desktop`。媒体配对、图片 MCP 和原请求恢复查 `config.multimodal` 与 [原生引擎](apps/desktop/src-tauri/src/oceanway_images/README.md)。区分配置工具、目标 Agent 和实际 API 提供方。验证写入前备份，用隔离的用户目录、凭据和临时会话复测切换、历史保留及回退。日志和测试附件须脱敏。
+- 根目录执行 `pnpm --dir apps/desktop install --frozen-lockfile`，按改动运行 `pnpm typecheck` 和 `pnpm test:desktop`。全量前端、原生分组与包内 MCP 检查见 [构建说明](BUILD.md) 和 [CI](.github/workflows/build.yml)。用 `pnpm preview:desktop` 验证的模拟界面不能证明真实安装和写入成功。
+- 按 [交付边界](.github/CD.md) 核对三平台检查、签名、摘要与授权。GitHub 限期检查附件不得自动更新预览版本、下载链接或正式发布渠道。
