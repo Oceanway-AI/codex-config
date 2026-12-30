@@ -1,5 +1,5 @@
 {
-  "schema": "ow.delivery/v1",
+  "schema": "ow.delivery/v2",
   "project": "codex-config",
   "units": [
     {
@@ -11,14 +11,10 @@
       },
       "environments": {
         "preview": {
-          "target": null,
-          "adapter": null,
-          "acceptance": null
+          "target": null
         },
         "production": {
-          "target": null,
-          "adapter": null,
-          "acceptance": null
+          "target": null
         }
       }
     }
