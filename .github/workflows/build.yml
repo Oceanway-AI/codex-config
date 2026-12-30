@@ -4,7 +4,7 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-    branches: [main, master, "codex/**"]
+    branches: [main, master, "codex/oceanway-config-rebuild"]
   pull_request:
 
 permissions:
@@ -12,13 +12,46 @@ permissions:
 
 concurrency:
   group: oceanway-build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    name: Candidate scope and documentation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 .github/test_ci_scope.py
+      - run: python3 .github/check_delivery.py
+      - run: python3 -B .github/test_check_delivery.py
+      - name: Require full checks for workflow or selector changes
+        id: select
+        env:
+          DIRECT: ${{ github.workflow == 'Build Oceanway Config' }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          if [[ "$DIRECT" = true && "$BASE" =~ ^[a-f0-9]{40}$ ]] && git diff --quiet "$BASE" HEAD -- .github/ci_scope.py .github/test_ci_scope.py .github/workflows; then
+            python3 .github/ci_scope.py
+          else
+            echo "No trusted baseline or CI has changed. Require full checks."
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Validate the selector output
+        if: steps.select.outputs.mode != 'full' && steps.select.outputs.mode != 'docs'
+        run: exit 1
+
   build:
     name: Build ${{ matrix.platform }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    needs: scope
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.scope.outputs.mode == 'full' && matrix.os || 'ubuntu-24.04' }}
+    timeout-minutes: ${{ matrix.platform == 'macos-intel' && 90 || 60 }}
     defaults:
       run:
         working-directory: apps/desktop
@@ -55,75 +88,113 @@ jobs:
               apps/desktop/dist/Oceanway-Config-macos-intel.zip
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate the required check against the selected mode
+        shell: bash
+        working-directory: .
+        env:
+          RESULT: ${{ needs.scope.result }}
+          MODE: ${{ needs.scope.outputs.mode }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          test "$RESULT" = success
+          case "$MODE" in
+            docs)
+              git diff --check "$BASE" HEAD
+              echo "Documentation verified. No native build or artifact for this change." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            full) echo "Running the complete native suite." ;;
+            *) exit 1 ;;
+          esac
       - uses: pnpm/action-setup@v4
+        if: needs.scope.outputs.mode == 'full'
         with:
           version: 10.12.3
       - uses: actions/setup-node@v6
+        if: needs.scope.outputs.mode == 'full'
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@1.94.1
+        if: needs.scope.outputs.mode == 'full'
         with:
           targets: ${{ matrix.rust_target }}
       - uses: Swatinem/rust-cache@v2
+        if: needs.scope.outputs.mode == 'full'
         with:
           workspaces: apps/desktop/src-tauri -> target
       - name: Install dependencies
+        if: needs.scope.outputs.mode == 'full'
         run: pnpm install --frozen-lockfile
       - name: Typecheck
+        if: needs.scope.outputs.mode == 'full'
         run: pnpm typecheck
       - name: Test all desktop frontend features
+        if: needs.scope.outputs.mode == 'full'
         # Intel macOS runners need more time for the full component suite.
         run: pnpm exec vitest run --maxWorkers=2 --minWorkers=1 --testTimeout=15000 --hookTimeout=15000
       - name: Test native Oceanway services
+        if: needs.scope.outputs.mode == 'full'
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib oceanway -- --test-threads=1
       - name: Test native Codex history
+        if: needs.scope.outputs.mode == 'full'
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib session_manager::providers::codex -- --test-threads=1
       - name: Test native Claude history
+        if: needs.scope.outputs.mode == 'full'
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib session_manager::providers::claude -- --test-threads=1
       - name: Test native prompt templates
+        if: needs.scope.outputs.mode == 'full'
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib services::prompt::tests -- --test-threads=1
       - name: Test branded tray and desktop profile
+        if: needs.scope.outputs.mode == 'full'
         working-directory: apps/desktop/src-tauri
         run: |
           cargo test --locked --lib tray::tests -- --test-threads=1
           cargo test --locked --lib claude_desktop_config::tests -- --test-threads=1
       - name: Test native Codex configuration projection
+        if: needs.scope.outputs.mode == 'full'
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib live::project::codex::tests -- --test-threads=1
       - name: Test Codex installation without Node.js
+        if: needs.scope.outputs.mode == 'full'
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib codex_fresh_install -- --test-threads=1
       - name: Test agent runtime installation
+        if: needs.scope.outputs.mode == 'full'
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib tool_install_runtime -- --test-threads=1
       - name: Build desktop installer
+        if: needs.scope.outputs.mode == 'full'
         env:
           TAURI_ENV_PLATFORM: ${{ matrix.download_platform }}
           TAURI_ENV_ARCH: ${{ matrix.download_arch }}
         run: pnpm tauri build ${{ matrix.bundle_args }}
       - name: Verify packaged MCP in an isolated home
+        if: needs.scope.outputs.mode == 'full'
         run: python src-tauri/src/oceanway_images/scripts/mcp_bundle_smoke.py --executable "${{ matrix.smoke_exe }}"
       - name: Package macOS app
-        if: startsWith(matrix.platform, 'macos-')
+        if: needs.scope.outputs.mode == 'full' && (startsWith(matrix.platform, 'macos-'))
         env:
           RUST_TARGET: ${{ matrix.rust_target }}
           PLATFORM: ${{ matrix.platform }}
         run: |
           ditto -c -k --keepParent "src-tauri/target/$RUST_TARGET/release/bundle/macos/Oceanway Config.app" "dist/Oceanway-Config-$PLATFORM.zip"
       - uses: actions/upload-artifact@v6
+        if: needs.scope.outputs.mode == 'full'
         with:
           name: Oceanway-Config-${{ matrix.platform }}-${{ github.sha }}
           path: ${{ matrix.artifact_path }}
           if-no-files-found: error
           retention-days: 14
       - name: Upload Windows executable for isolated integration tests
-        if: matrix.platform == 'windows-x64'
+        if: needs.scope.outputs.mode == 'full' && (matrix.platform == 'windows-x64')
         uses: actions/upload-artifact@v6
         with:
           name: Oceanway-Config-windows-native-${{ github.sha }}

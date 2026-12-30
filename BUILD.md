@@ -88,7 +88,7 @@ CI 使用 `ditto -c -k --keepParent` 将 `.app` 打包为：
 
 ## GitHub Actions
 
-[build.yml](.github/workflows/build.yml) 在 `codex/**`、main/master、PR 或手动触发时构建 Windows x64、macOS arm64 和 macOS Intel，依次执行依赖安装、typecheck、全量前端测试、分组原生测试、安装包构建和包内 MCP smoke。分组原生测试分别作为独立步骤执行，任一失败都会停止该平台的后续打包。
+[build.yml](.github/workflows/build.yml) 检查 `codex/oceanway-config-rebuild`、main/master 的推送、PR 和手动任务。纯说明通过范围与链接检查后保留三个检查名，不生成原生包。工程输入和范围不明的变更构建 Windows x64、macOS arm64 和 macOS Intel，依次执行依赖安装、typecheck、全量前端测试、分组原生测试、安装包构建和包内 MCP smoke。分组原生测试分别作为独立步骤执行，任一失败都会停止该平台的后续打包。
 
 产物名称为 `Oceanway-Config-<platform>-<commit>`；Windows 另有 `Oceanway-Config-windows-native-<commit>` 供隔离集成测试。Actions 产物保留 14 天。
 

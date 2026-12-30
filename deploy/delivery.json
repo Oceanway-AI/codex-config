@@ -1,0 +1,22 @@
+{
+  "schema": "ow.delivery/v2",
+  "project": "codex-config",
+  "units": [
+    {
+      "service": "config-desktop",
+      "artifacts": {
+        "windows-x64": "desktop",
+        "macos-intel": "desktop",
+        "macos-arm64": "desktop"
+      },
+      "environments": {
+        "preview": {
+          "target": null
+        },
+        "production": {
+          "target": null
+        }
+      }
+    }
+  ]
+}
