@@ -1,7 +1,7 @@
 """Classify the checked-out candidate, never just the last commit of a PR.
 
-Only explicitly documented prose paths can avoid a native/application build.
-CI definitions, contract inputs, arbitrary Markdown, modes and deletions stay full.
+Ordinary documentation and a narrow set of delivery checks have separate
+verification paths. Mixed changes, unknown inputs and manual builds stay full.
 """
 import json
 import os
@@ -32,7 +32,7 @@ def prose(path):
     return path in PROSE or (GUIDE.fullmatch(path) is not None and not INPUT.search(path))
 
 
-def classify(base, head):
+def classify(base, head, *, governance=False):
     """Return documentation paths or None for full checks. A rename includes a deletion."""
     if not base or not re.fullmatch(r"[a-f0-9]{40}", base) or base == "0" * 40:
         return None
@@ -46,10 +46,57 @@ def classify(base, head):
         path = os.fsdecode(next(fields))
         if (old, new, status) not in {
             (b":000000", b"100644", b"A"), (b":100644", b"100644", b"M"),
-        } or not prose(path):
+        } or not (prose(path) or (governance and path in GOVERNANCE)):
             return None
         paths.append(path)
     return paths or None
+
+
+# None of these files is consumed by the desktop app. Jobs that actually
+# build packages are compared separately against the base workflow below.
+WORKFLOWS = {
+    ".github/workflows/build.yml": b"  build:\n",
+    ".github/workflows/media-mcp.yml": b"  media:\n",
+}
+GOVERNANCE = set(WORKFLOWS) | {
+    ".github/ci_scope.py", ".github/test_ci_scope.py",
+    ".github/check_delivery.py", ".github/test_check_delivery.py",
+    "deploy/delivery.json",
+}
+
+
+def native_job(workflow, path):
+    """Only PR triggers and the scope job may vary without a native run."""
+    marker = WORKFLOWS[path]
+    if workflow.count(marker) != 1 or workflow.count(b"\njobs:\n  scope:\n") != 1:
+        raise ValueError("Missing or ambiguous native job")
+    header, jobs = workflow.split(b"\njobs:\n  scope:\n")
+    prefix, event, events = header.partition(b"\non:\n")
+    if not event:
+        raise ValueError("Missing workflow events")
+    # Include *all* top-level keys after 'on', including env and defaults.
+    shared = re.split(rb"(?m)^(?=[^ \t\r\n#])", events, maxsplit=1)
+    if len(shared) != 2:
+        raise ValueError("Missing workflow permissions")
+    body = jobs.split(marker, 1)[1]
+    # Allow the additional governance case and the new summary wording only.
+    body = body.replace(b"            docs|governance)\n", b"            docs)\n")
+    body = body.replace(b'echo "$MODE checks passed. No native build',
+                        b'echo "Documentation verified. No native build')
+    return prefix, shared[1], body
+
+
+def select(base, head):
+    paths = classify(base, head, governance=True)
+    if not paths:
+        return "full", []
+    for path in set(paths) & WORKFLOWS.keys():
+        if subprocess.run(["git", "cat-file", "-e", f"{base}:{path}"],
+                          stderr=subprocess.DEVNULL).returncode:
+            return "full", []
+        if native_job(git("show", f"{base}:{path}"), path) != native_job(git("show", f"{head}:{path}"), path):
+            return "full", []
+    return ("governance" if set(paths) & GOVERNANCE else "docs"), paths
 
 
 def check_document(head, path):
@@ -82,16 +129,14 @@ def main():
         parents = git("show", "-s", "--format=%P", head).decode().split()
         if parents == [pr["base"]["sha"], pr["head"]["sha"]]:
             base = parents[0]
-    elif name == "push" and os.environ["GITHUB_REF"].startswith("refs/heads/"):
-        base = event.get("before")
 
-    paths = classify(base, head)
+    mode, paths = select(base, head)
     if paths:
         git("diff", "--check", base, head)
         for path in paths:
-            check_document(head, path)
-    mode = "docs" if paths else "full"
-    print(f"candidate={head} base={base} mode={mode} documents={paths!r}")
+            if prose(path):
+                check_document(head, path)
+    print(f"candidate={head} base={base} mode={mode} inputs={paths!r}")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print(f"mode={mode}", file=output)
 

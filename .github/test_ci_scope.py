@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ci_scope import check_document, classify, git, prose
+from ci_scope import GOVERNANCE, WORKFLOWS, check_document, classify, git, prose, select
 
 
 class Scope(unittest.TestCase):
@@ -56,6 +56,86 @@ class Scope(unittest.TestCase):
                 self.assertIsNone(classify(deleted, commit()))
             finally:
                 os.chdir(original)
+
+
+    def test_delivery_scope_and_packaging_inputs(self):
+        original = Path.cwd()
+        workflows = {p: Path(p).read_bytes() for p in WORKFLOWS}
+        try:
+            with tempfile.TemporaryDirectory() as root:
+                os.chdir(root)
+                git("init", "-q")
+                git("config", "user.email", "ci@example.invalid")
+                git("config", "user.name", "CI")
+
+                def write(path, data):
+                    p = Path(path)
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_bytes(data)
+
+                def commit():
+                    git("add", "-A")
+                    git("commit", "-qm", "fixture")
+                    return git("rev-parse", "HEAD").decode().strip()
+
+                for path, data in workflows.items():
+                    write(path, data)
+                base = commit()
+                write("AGENTS.md", b"# Rules\n")
+                docs = commit()
+                self.assertEqual(select(base, docs)[0], "docs")
+                for path in GOVERNANCE - WORKFLOWS.keys():
+                    write(path, b"check\n")
+                for path, data in workflows.items():
+                    write(path, data.replace(b"  scope:\n", b"  scope:\n    # scope change\n", 1))
+                write("docs/USER_GUIDE.md", b"# Guide\n")
+                policy = commit()
+                self.assertEqual(select(base, policy)[0], "governance")
+                for path in ["apps/desktop/package.json", "apps/desktop/src/app.ts",
+                             "apps/desktop/src-tauri/Cargo.lock", "deploy/config.json",
+                             ".github/workflows/release.yml", "README.unknown"]:
+                    write(path, b"change\n")
+                    self.assertEqual(select(base, commit())[0], "full", path)
+                    Path(path).unlink()
+                for path, data in workflows.items():
+                    write(path, data + b"      - run: echo native-job-changed\n")
+                    self.assertEqual(select(base, commit())[0], "full")
+                    write(path, data)
+                path = ".github/workflows/build.yml"
+                data = workflows[path]
+                for changed in [
+                    data.replace(b"permissions:", b"env:\n  RUSTFLAGS: -Copt-level=1\npermissions:", 1),
+                    data.replace(b"      - uses: pnpm/action-setup@", b"      - run: echo prepare\n      - uses: pnpm/action-setup@", 1),
+                    data.replace(b"pnpm tauri build", b"pnpm tauri build --debug", 1),
+                ]:
+                    write(path, changed)
+                    self.assertEqual(select(base, commit())[0], "full")
+                write(path, data)
+                for bad in [None, "0" * 40, "missing"]:
+                    self.assertEqual(select(bad, policy)[0], "full")
+                Path(".github/check_delivery.py").unlink()
+                self.assertEqual(select(policy, commit())[0], "full")
+        finally:
+            os.chdir(original)
+
+    def test_automatic_and_manual_modes(self):
+        # Never suppress a required PR check via trigger path filters.
+        desktop = Path(".github/workflows/build.yml").read_text()
+        media = Path(".github/workflows/media-mcp.yml").read_text()
+        for text in (desktop, media):
+            self.assertNotIn("\n  push:", text)
+            self.assertIn("\n  workflow_dispatch:", text)
+            self.assertIn("\n  pull_request:", text)
+            self.assertIn("github.event_name == 'pull_request' && startsWith(github.workflow_ref", text)
+            self.assertIn('echo "mode=full" >> "$GITHUB_OUTPUT"', text)
+            self.assertIn("steps.select.outputs.mode != 'governance'", text)
+        self.assertNotIn("paths:", desktop.split("permissions:", 1)[0])
+        self.assertIn("\n  workflow_call:", desktop)
+        self.assertIn("docs|governance)", desktop)
+        for platform in ("macos-arm64", "macos-intel", "windows-x64"):
+            self.assertIn("- platform: " + platform, desktop)
+        for step in desktop.split("      - uses: pnpm/action-setup@", 1)[1].split("\n      - "):
+            self.assertIn("needs.scope.outputs.mode == 'full'", step)
 
 
 if __name__ == "__main__":

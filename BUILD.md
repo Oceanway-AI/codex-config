@@ -88,7 +88,11 @@ CI 使用 `ditto -c -k --keepParent` 将 `.app` 打包为：
 
 ## GitHub Actions
 
-[build.yml](.github/workflows/build.yml) 检查 `codex/oceanway-config-rebuild`、main/master 的推送、PR 和手动任务。纯说明通过范围与链接检查后保留三个检查名，不生成原生包。工程输入和范围不明的变更构建 Windows x64、macOS arm64 和 macOS Intel，依次执行依赖安装、typecheck、全量前端测试、分组原生测试、安装包构建和包内 MCP smoke。分组原生测试分别作为独立步骤执行，任一失败都会停止该平台的后续打包。
+[build.yml](.github/workflows/build.yml) 在 PR 上检查完整合并树。合并后不重复构建桌面包。主线独有的安装、下载和生命周期检查保留各自的触发范围。
+
+- 纯说明按清单验证链接和差异。交付声明、检查器和 CI 范围调整额外验证声明、选择器、反例与实际构建步骤。三项必需检查名保留，轻量任务在 Ubuntu 上执行，不安装桌面依赖或上传安装包。
+- PR 包含桌面代码、锁文件、原生任务变动、删除、重命名或未知输入时，运行 Windows x64、macOS arm64 和 macOS Intel 的原生检查。依次执行依赖安装、类型检查、前端与原生测试、安装包构建和包内 MCP smoke。手动运行始终执行完整检查。
+- 修改选择器时使用基线逐项核对改动路径和任务差异。运行 `python3 -B .github/test_ci_scope.py` 和 `actionlint .github/workflows/build.yml .github/workflows/media-mcp.yml`。核验治理与业务混合时仍走工程检查。范围不明时不能仅凭检查名称认定已有安装包。
 
 产物名称为 `Oceanway-Config-<platform>-<commit>`；Windows 另有 `Oceanway-Config-windows-native-<commit>` 供隔离集成测试。Actions 产物保留 14 天。
 
