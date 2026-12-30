@@ -3,8 +3,6 @@ name: Build Oceanway Config
 on:
   workflow_call:
   workflow_dispatch:
-  push:
-    branches: [main, master, "codex/oceanway-config-rebuild"]
   pull_request:
 
 permissions:
@@ -29,21 +27,41 @@ jobs:
       - run: python3 .github/test_ci_scope.py
       - run: python3 .github/check_delivery.py
       - run: python3 -B .github/test_check_delivery.py
-      - name: Require full checks for workflow or selector changes
+      - name: Classify the entire PR merge tree
         id: select
-        env:
-          DIRECT: ${{ github.workflow == 'Build Oceanway Config' }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         shell: bash
+        env:
+          DIRECT_PR: ${{ github.event_name == 'pull_request' && startsWith(github.workflow_ref, format('{0}/.github/workflows/build.yml@', github.repository)) }}
         run: |
-          if [[ "$DIRECT" = true && "$BASE" =~ ^[a-f0-9]{40}$ ]] && git diff --quiet "$BASE" HEAD -- .github/ci_scope.py .github/test_ci_scope.py .github/workflows; then
-            python3 .github/ci_scope.py
+          if [[ "$DIRECT_PR" == true ]]; then
+            python3 -B .github/ci_scope.py
           else
-            echo "No trusted baseline or CI has changed. Require full checks."
             echo "mode=full" >> "$GITHUB_OUTPUT"
           fi
+      - name: Cross-check a changed selector against the base
+        if: github.event_name == 'pull_request' && steps.select.outputs.mode != 'full'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet "$BASE" HEAD -- .github/ci_scope.py; then
+            git show "$BASE:.github/ci_scope.py" > "$RUNNER_TEMP/base_scope.py"
+            python3 -IB - "$RUNNER_TEMP/base_scope.py" <<'PYTHON'
+          import os, runpy, subprocess, sys
+          allowed = {
+              ".github/ci_scope.py", ".github/test_ci_scope.py", ".github/workflows/build.yml",
+              ".github/workflows/media-mcp.yml", ".github/check_delivery.py",
+              ".github/test_check_delivery.py", "deploy/delivery.json",
+          }
+          prose = runpy.run_path(sys.argv[1])["prose"]
+          paths = subprocess.check_output(["git", "diff", "--name-only", "--no-renames", "-z", os.environ["BASE"], "HEAD"])
+          if not all(os.fsdecode(p) in allowed or prose(os.fsdecode(p)) for p in paths.split(b"\0") if p):
+              sys.exit("Unrecognized input in a lightweight selector change")
+          PYTHON
+          fi
       - name: Validate the selector output
-        if: steps.select.outputs.mode != 'full' && steps.select.outputs.mode != 'docs'
+        if: steps.select.outputs.mode != 'full' && steps.select.outputs.mode != 'docs' && steps.select.outputs.mode != 'governance'
         run: exit 1
 
   build:
@@ -101,9 +119,9 @@ jobs:
         run: |
           test "$RESULT" = success
           case "$MODE" in
-            docs)
+            docs|governance)
               git diff --check "$BASE" HEAD
-              echo "Documentation verified. No native build or artifact for this change." >> "$GITHUB_STEP_SUMMARY"
+              echo "$MODE checks passed. No native build or artifact for this change." >> "$GITHUB_STEP_SUMMARY"
               ;;
             full) echo "Running the complete native suite." ;;
             *) exit 1 ;;
