@@ -1,6 +1,6 @@
 # 桌面应用交付
 
-[交付声明](../deploy/delivery.json) 只记录 Windows x64、macOS Intel 和 macOS arm64 三份原生包及分发目标。预览与正式目标为 `null` 时，先核实渠道并更新受审声明，禁止从旧下载地址推断。用 `python3 -B .github/check_delivery.py` 离线核对。声明、CI 和合并均不授权分发。
+[交付声明](../deploy/delivery.json) 只记录 Windows x64、macOS Intel 和 macOS arm64 三份原生包及分发目标。桌面端没有服务部署主机，预览和正式渠道的 `target` 均保持 `null`。另按原生分发要求核实实际渠道，禁止从旧下载地址推断。用 `python3 -B .github/check_delivery.py` 离线核对。声明、CI 和合并均不授权分发。
 
 1. 在 [GitHub 托管检查](../BUILD.md) 核对完整提交、锁文件和三个平台的实际结果。限期附件只用于检查，禁止直接发布或自动覆盖下载入口。
 2. CD 仅经 `ow-test2` 发起。在支持的原生系统上为固定版本打包，按原分发要求验证签名、来源、版本、架构和 SHA-256。记录安装与升级结果、签名身份、临时文件清场和制品摘要。标准流程无需另备适配器验收、签批文件或演练密钥。
